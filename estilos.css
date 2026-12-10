@@ -22,3 +22,5 @@ input, select, textarea { font: inherit; padding: .4rem; border: 1px solid #98a2
 form .botones { grid-column: 1 / -1; display: flex; gap: .5rem; }
 form label.ancho { grid-column: 1 / -1; }
 textarea { resize: vertical; }
+.comparacion th { width: 12rem; }
+.comparacion td { min-width: 15rem; }

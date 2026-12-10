@@ -19,6 +19,18 @@ const CAMPOS_PROBLEMATICA = [
   { id: 'limitaciones', texto: 'Limitaciones (una por línea)', tipo: 'textarea', lista: true }
 ];
 
+const CAMPOS_ALTERNATIVA = [
+  { id: 'proveedor', texto: 'Proveedor', requerido: true },
+  { id: 'servicio', texto: 'Servicio equivalente', tipo: 'textarea', requerido: true },
+  { id: 'seguridad', texto: 'Seguridad', tipo: 'textarea', requerido: true },
+  { id: 'disponibilidad', texto: 'Disponibilidad', tipo: 'textarea', requerido: true },
+  { id: 'costo', texto: 'Costo mensual estimado (USD)' },
+  { id: 'fuente', texto: 'Fuente (enlace de la calculadora oficial)', tipo: 'url' },
+  { id: 'beneficios', texto: 'Beneficios', tipo: 'textarea', requerido: true },
+  { id: 'limitaciones', texto: 'Limitaciones', tipo: 'textarea', requerido: true },
+  { id: 'riesgos', texto: 'Riesgos', tipo: 'textarea', requerido: true }
+];
+
 // Cada módulo con tabla y formulario se describe aquí.
 const MODULOS = {
   hitos: {
@@ -129,6 +141,7 @@ function dibujar() {
   if (vistaActual === 'panel') dibujarPanel(main);
   else if (vistaActual === 'proyecto') dibujarProyecto(main);
   else if (vistaActual === 'problematica') dibujarProblematica(main);
+  else if (vistaActual === 'cloud') dibujarCloud(main);
   else dibujarModulo(main, vistaActual);
 }
 
@@ -292,6 +305,76 @@ function dibujarProblematica(main) {
       }
       datos.problematica = nuevo;
       guardarYAvisar('Problemática guardada.');
+    }));
+}
+
+// Comparación: los criterios van en las filas y los proveedores en las columnas.
+function dibujarCloud(main) {
+  const seleccion = datos.seleccion || {};
+
+  const abrirFormulario = original => {
+    main.querySelector('#formAlternativa')?.remove();
+    const form = crearFormulario(CAMPOS_ALTERNATIVA, original || {}, nuevo => {
+      if (datos.alternativas.some(a => a !== original && a.proveedor === nuevo.proveedor)) {
+        return avisar('Ese proveedor ya existe.');
+      }
+      if (original && seleccion.proveedor === original.proveedor) seleccion.proveedor = nuevo.proveedor;
+      if (original) Object.assign(original, nuevo);
+      else datos.alternativas.push(nuevo);
+      guardarYAvisar('Alternativa guardada.');
+    });
+    form.id = 'formAlternativa';
+    contenedor.after(form);
+    form.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const tabla = crear('table', null, { class: 'comparacion' });
+  for (const campo of CAMPOS_ALTERNATIVA) {
+    const fila = crear('tr');
+    fila.append(crear('th', campo.texto));
+    for (const alternativa of datos.alternativas) {
+      const valor = alternativa[campo.id];
+      const celda = crear('td', valor || 'Pendiente');
+      if (campo.id === 'fuente' && /^https:\/\//.test(valor || '')) {
+        celda.replaceChildren(crear('a', 'Ver fuente', { href: valor, target: '_blank', rel: 'noopener' }));
+      }
+      fila.append(celda);
+    }
+    tabla.append(fila);
+  }
+  const filaAcciones = crear('tr');
+  filaAcciones.append(crear('th', 'Acciones'));
+  for (const alternativa of datos.alternativas) {
+    const celda = crear('td');
+    const editar = crear('button', 'Editar', { type: 'button' });
+    editar.onclick = () => abrirFormulario(alternativa);
+    const borrar = crear('button', 'Eliminar', { type: 'button' });
+    borrar.onclick = () => {
+      if (seleccion.proveedor === alternativa.proveedor) return avisar('No se puede eliminar el proveedor seleccionado.');
+      if (!confirm(`¿Eliminar ${alternativa.proveedor}?`)) return;
+      datos.alternativas = datos.alternativas.filter(a => a !== alternativa);
+      guardarYAvisar('Alternativa eliminada.');
+    };
+    celda.append(editar, borrar);
+    filaAcciones.append(celda);
+  }
+  tabla.append(filaAcciones);
+
+  const agregar = crear('button', 'Agregar alternativa', { type: 'button' });
+  agregar.onclick = () => abrirFormulario(null);
+  const contenedor = crear('div', null, { class: 'tabla' });
+  contenedor.append(tabla);
+
+  const camposSeleccion = [
+    { id: 'proveedor', texto: 'Proveedor seleccionado', opciones: () => datos.alternativas.map(a => a.proveedor), requerido: true },
+    { id: 'justificacion', texto: 'Justificación frente a los RF/RNF', tipo: 'textarea', requerido: true },
+    { id: 'gobiernoTI', texto: 'Relación con Gobierno TI', tipo: 'textarea', requerido: true }
+  ];
+  main.append(crear('h2', 'Análisis cloud y multicloud'), agregar, crear('p'), contenedor,
+    crear('h2', 'Selección'),
+    crearFormulario(camposSeleccion, seleccion, nuevo => {
+      datos.seleccion = nuevo;
+      guardarYAvisar('Selección guardada.');
     }));
 }
 
