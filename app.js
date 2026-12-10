@@ -93,6 +93,31 @@ const MODULOS = {
   }
 };
 
+const CATEGORIAS = ['Análisis y planificación', 'Topología de red', 'Security Groups',
+  'Aplicación y base de datos', 'Endurecimiento', 'Disponibilidad y respaldo'];
+
+const CAMPOS_BITACORA = [
+  { id: 'id', texto: 'ID', requerido: true },
+  { id: 'fecha', texto: 'Fecha', tipo: 'date', requerido: true },
+  { id: 'categoria', texto: 'Categoría', opciones: () => CATEGORIAS, requerido: true },
+  { id: 'responsable', texto: 'Responsable (vacío = estudiante)' },
+  { id: 'referencia', texto: 'Tareas o controles relacionados (ej. T04, SC-7)', requerido: true },
+  { id: 'configuracion', texto: 'Qué se configuró', requerido: true },
+  { id: 'comando', texto: 'Comando o archivo usado', tipo: 'textarea', requerido: true },
+  { id: 'justificacion', texto: 'Justificación', tipo: 'textarea', requerido: true }
+];
+
+const CAMPOS_EVIDENCIA = [
+  { id: 'archivo', texto: 'Captura (PNG o JPG)', tipo: 'file' },
+  { id: 'titulo', texto: 'Título', requerido: true },
+  { id: 'referencia', texto: 'Tarea o control relacionado', requerido: true },
+  { id: 'descripcion', texto: 'Descripción: qué se ve en la captura', tipo: 'textarea', requerido: true }
+];
+
+// Cloudflare Pages no publica archivos de más de 25 MiB.
+const MAXIMO_MB = 25;
+const LADO_MAXIMO = 1600;
+
 const CAMPOS_PROYECTO = [
   { id: 'nombre', texto: 'Nombre del proyecto', requerido: true },
   { id: 'numeroLista', texto: 'Número de lista', requerido: true },
@@ -139,6 +164,11 @@ function validar(obj) {
   for (const c of COLECCIONES) {
     if (!Array.isArray(obj[c]) || !obj[c].every(esObjeto)) throw new Error(`la sección "${c}" no es una lista válida`);
   }
+  for (const r of obj.bitacora) {
+    if (r.evidencias !== undefined && !(Array.isArray(r.evidencias) && r.evidencias.every(esObjeto))) {
+      throw new Error('las evidencias de la bitácora no son una lista válida');
+    }
+  }
   return obj;
 }
 
@@ -171,6 +201,7 @@ function dibujar() {
   else if (vistaActual === 'problematica') dibujarProblematica(main);
   else if (vistaActual === 'cloud') dibujarCloud(main);
   else if (vistaActual === 'nist') dibujarNist(main);
+  else if (vistaActual === 'bitacora') dibujarBitacora(main);
   else dibujarModulo(main, vistaActual);
 }
 
@@ -211,7 +242,8 @@ function crearFormulario(campos, valores, alGuardar) {
     }
     control.name = campo.id;
     control.required = Boolean(campo.requerido);
-    control.value = valores[campo.id] || '';
+    if (campo.tipo === 'file') control.accept = 'image/png,image/jpeg';
+    else control.value = valores[campo.id] || '';
     etiqueta.append(control);
     form.append(etiqueta);
   }
@@ -224,7 +256,10 @@ function crearFormulario(campos, valores, alGuardar) {
   form.onsubmit = evento => {
     evento.preventDefault();
     const nuevo = {};
-    for (const campo of campos) nuevo[campo.id] = form.elements[campo.id].value.trim();
+    for (const campo of campos) {
+      const control = form.elements[campo.id];
+      nuevo[campo.id] = campo.tipo === 'file' ? control.files[0] : control.value.trim();
+    }
     alGuardar(nuevo);
   };
   return form;
@@ -265,7 +300,14 @@ function lista(texto) {
   return String(texto || '').split(',').map(x => x.trim()).filter(Boolean);
 }
 
+function usoEnBitacora(id) {
+  const registro = datos.bitacora.find(r => lista(r.referencia).includes(id)
+    || (r.evidencias || []).some(e => lista(e.referencia).includes(id)));
+  return registro ? 'el registro ' + registro.id + ' de la bitácora' : '';
+}
+
 function usos(nombre, id) {
+  if ((nombre === 'tareas' || nombre === 'controles') && usoEnBitacora(id)) return usoEnBitacora(id);
   if (nombre === 'requerimientos') {
     const control = datos.controles.find(c => lista(c.requerimiento).includes(id));
     return control ? 'el control ' + control.id : '';
@@ -434,12 +476,164 @@ function dibujarNist(main) {
     }));
 }
 
+// ---------- Bitácora ----------
+function revisarReferencia(texto) {
+  const ids = lista(texto);
+  if (!ids.length) return 'Indica al menos una tarea o un control.';
+  const malos = ids.filter(x => !datos.tareas.some(t => t.id === x) && !datos.controles.some(c => c.id === x));
+  return malos.length ? `No existe la tarea o el control: ${malos.join(', ')}.` : '';
+}
+
+// Reduce la captura antes de guardarla y se queda con el formato que pese menos.
+async function comprimirImagen(archivo) {
+  const imagen = await createImageBitmap(archivo);
+  const escala = Math.min(1, LADO_MAXIMO / Math.max(imagen.width, imagen.height));
+  const lienzo = document.createElement('canvas');
+  lienzo.width = Math.round(imagen.width * escala);
+  lienzo.height = Math.round(imagen.height * escala);
+  const dibujo = lienzo.getContext('2d');
+  dibujo.fillStyle = '#fff';
+  dibujo.fillRect(0, 0, lienzo.width, lienzo.height);
+  dibujo.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+  const png = lienzo.toDataURL('image/png');
+  const jpg = lienzo.toDataURL('image/jpeg', 0.85);
+  return png.length <= jpg.length ? png : jpg;
+}
+
+// Solo se muestran imágenes incluidas en el propio JSON, nunca enlaces externos.
+function esImagen(texto) {
+  return /^data:image\/(png|jpeg);base64,/.test(texto || '');
+}
+
+function ampliar(evidencia) {
+  const visor = crear('dialog', null, { class: 'visor' });
+  const cerrar = crear('button', 'Cerrar', { type: 'button' });
+  cerrar.onclick = () => visor.close();
+  visor.onclose = () => visor.remove();
+  visor.append(cerrar, crear('img', null, { src: evidencia.imagen, alt: evidencia.titulo }));
+  document.body.append(visor);
+  visor.showModal();
+}
+
+function siguienteId() {
+  const numeros = datos.bitacora.map(r => Number(String(r.id).replace(/\D/g, '')) || 0);
+  return 'B' + String(Math.max(0, ...numeros) + 1).padStart(2, '0');
+}
+
+function hoy() {
+  const d = new Date();
+  const dos = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+}
+
+function abrirEn(main, despuesDe, form) {
+  main.querySelector('form')?.remove();
+  despuesDe.after(form);
+  form.scrollIntoView({ behavior: 'smooth' });
+}
+
+function formularioRegistro(original) {
+  return crearFormulario(CAMPOS_BITACORA, original || { id: siguienteId(), fecha: hoy() }, nuevo => {
+    if (datos.bitacora.some(r => r !== original && r.id === nuevo.id)) return avisar(`El ID ${nuevo.id} ya existe.`);
+    const error = revisarReferencia(nuevo.referencia);
+    if (error) return avisar(error);
+    if (original) Object.assign(original, nuevo);
+    else datos.bitacora.push({ ...nuevo, evidencias: [] });
+    guardarYAvisar('Registro guardado.');
+  });
+}
+
+function formularioEvidencia(registro, original) {
+  return crearFormulario(CAMPOS_EVIDENCIA, original || { referencia: lista(registro.referencia)[0] }, async nuevo => {
+    const { archivo, ...evidencia } = nuevo;
+    const error = revisarReferencia(evidencia.referencia);
+    if (error) return avisar(error);
+    if (!archivo && !original) return avisar('Elige el archivo de la captura.');
+    if (archivo) {
+      try {
+        evidencia.imagen = await comprimirImagen(archivo);
+      } catch (e) {
+        return avisar('No se pudo leer la imagen. Usa un archivo PNG o JPG.');
+      }
+    }
+    if (original) Object.assign(original, evidencia);
+    else (registro.evidencias = registro.evidencias || []).push(evidencia);
+    guardarYAvisar('Evidencia guardada.');
+  });
+}
+
+function dibujarBitacora(main) {
+  const agregar = crear('button', 'Agregar registro', { type: 'button' });
+  agregar.onclick = () => abrirEn(main, aviso, formularioRegistro(null));
+  const megas = new Blob([JSON.stringify(datos, null, 2)]).size / 1048576;
+  const aviso = crear('p', 'Este archivo se publica en GitHub: no subas capturas con claves, contraseñas, ' +
+    'tokens, secretos MFA, códigos QR ni códigos de emergencia. Revisa cada imagen antes de adjuntarla.', { class: 'cuidado' });
+  const espacio = crear('p', `Tamaño del proyecto: ${megas.toFixed(1)} MB de ${MAXIMO_MB} MB.` +
+    (megas > MAXIMO_MB * 0.8 ? ' ¡Queda poco espacio!' : ''));
+  main.append(crear('h2', 'Bitácora de implementación'), agregar, espacio, aviso);
+
+  const ordenados = [...datos.bitacora].sort((a, b) =>
+    String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id)));
+  if (!ordenados.length) main.append(crear('p', 'Todavía no hay registros.'));
+
+  for (const registro of ordenados) {
+    const ficha = crear('article', null, { class: 'ficha' });
+    ficha.append(
+      crear('h3', `${registro.id} · ${registro.fecha} · ${registro.configuracion}`),
+      crear('p', `${registro.categoria} · Responsable: ${registro.responsable || datos.proyecto.estudiante}` +
+        ` · Relacionado: ${registro.referencia}`, { class: 'detalle' }),
+      crear('pre', registro.comando),
+      crear('p', registro.justificacion, { class: 'texto' }));
+
+    const galeria = crear('div', null, { class: 'galeria' });
+    for (const evidencia of registro.evidencias || []) {
+      const figura = crear('figure');
+      if (esImagen(evidencia.imagen)) {
+        const boton = crear('button', null, { type: 'button', class: 'miniatura', title: 'Ampliar' });
+        boton.append(crear('img', null, { src: evidencia.imagen, alt: evidencia.titulo }));
+        boton.onclick = () => ampliar(evidencia);
+        figura.append(boton);
+      }
+      const pie = crear('figcaption');
+      pie.append(crear('strong', evidencia.titulo), crear('p', evidencia.descripcion),
+        crear('small', 'Referencia: ' + evidencia.referencia));
+      const editar = crear('button', 'Editar', { type: 'button' });
+      editar.onclick = () => abrirEn(main, ficha, formularioEvidencia(registro, evidencia));
+      const quitar = crear('button', 'Eliminar', { type: 'button' });
+      quitar.onclick = () => {
+        if (!confirm(`¿Eliminar la evidencia "${evidencia.titulo}"?`)) return;
+        registro.evidencias = registro.evidencias.filter(e => e !== evidencia);
+        guardarYAvisar('Evidencia eliminada.');
+      };
+      const botones = crear('div');
+      botones.append(editar, quitar);
+      figura.append(pie, botones);
+      galeria.append(figura);
+    }
+
+    const adjuntar = crear('button', 'Adjuntar captura', { type: 'button' });
+    adjuntar.onclick = () => abrirEn(main, ficha, formularioEvidencia(registro, null));
+    const editar = crear('button', 'Editar registro', { type: 'button' });
+    editar.onclick = () => abrirEn(main, ficha, formularioRegistro(registro));
+    const borrar = crear('button', 'Eliminar registro', { type: 'button' });
+    borrar.onclick = () => {
+      if (!confirm(`¿Eliminar ${registro.id} y sus capturas?`)) return;
+      datos.bitacora = datos.bitacora.filter(r => r !== registro);
+      guardarYAvisar('Registro eliminado.');
+    };
+    const botones = crear('div', null, { class: 'acciones' });
+    botones.append(adjuntar, editar, borrar);
+    ficha.append(galeria, botones);
+    main.append(ficha);
+  }
+}
+
 // ---------- Exportar / importar ----------
 function exportar() {
   const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
   const enlace = crear('a', null, { href: URL.createObjectURL(blob), download: 'proyecto-10.json' });
   enlace.click();
-  URL.revokeObjectURL(enlace.href);
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
 }
 
 async function importar(evento) {
