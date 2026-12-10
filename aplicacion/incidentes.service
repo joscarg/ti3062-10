@@ -1,0 +1,20 @@
+[Unit]
+Description=Registro de incidentes TI3062-10
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# Usuario temporal sin privilegios: no se crea una cuenta nueva en el servidor
+DynamicUser=yes
+LoadCredential=app.conf:/etc/incidentes/app.conf
+WorkingDirectory=/opt/incidentes
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 app:app
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

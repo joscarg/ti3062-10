@@ -1,0 +1,15 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #1d2330; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 20px; background: #1f2a44; color: #fff; }
+nav { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+nav a { color: #fff; }
+nav form { margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+.ficha { display: grid; gap: 14px; max-width: 520px; background: #fff; padding: 20px; border-radius: 8px; }
+label { display: grid; gap: 4px; font-weight: 600; }
+input, select, textarea, button { font: inherit; padding: 8px; }
+button { cursor: pointer; }
+.aviso { background: #fff3cd; padding: 10px 14px; border-radius: 6px; }
+.tabla { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { border: 1px solid #d8dbe2; padding: 8px; text-align: left; vertical-align: top; }
+td { overflow-wrap: anywhere; }

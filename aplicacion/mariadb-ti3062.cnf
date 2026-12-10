@@ -1,0 +1,4 @@
+# bd-10: MariaDB escucha solo en la IP privada de la subred privada
+[mysqld]
+bind-address = 10.10.2.10
+skip_name_resolve = 1

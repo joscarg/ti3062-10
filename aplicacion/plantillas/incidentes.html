@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Incidentes registrados ({{ incidentes|length }})</h1>
+{% if incidentes %}
+<div class="tabla">
+<table>
+  <tr><th>N°</th><th>Fecha (UTC)</th><th>Título y descripción</th><th>Activo afectado</th>
+      <th>Severidad</th><th>Estado</th><th>Reportado por</th></tr>
+  {% for i in incidentes %}
+  <tr>
+    <td>{{ i.id }}</td>
+    <td>{{ i.fecha_reporte.strftime('%d-%m-%Y %H:%M') }}</td>
+    <td><strong>{{ i.titulo }}</strong><br>{{ i.descripcion }}</td>
+    <td>{{ i.activo }}</td>
+    <td>{{ i.severidad }}</td>
+    <td>{{ i.estado }}</td>
+    <td>{{ i.reportado_por }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<p>Todavía no hay incidentes.</p>
+{% endif %}
+{% endblock %}

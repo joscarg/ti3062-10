@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Iniciar sesión</h1>
+<form method="post" class="ficha">
+  <input type="hidden" name="token" value="{{ token_formulario() }}">
+  <label>Usuario <input name="usuario" required maxlength="40" autocomplete="username"></label>
+  <label>Contraseña <input name="clave" type="password" required autocomplete="current-password"></label>
+  <button>Ingresar</button>
+</form>
+{% endblock %}

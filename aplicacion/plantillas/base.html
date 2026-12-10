@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro de incidentes de seguridad</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+  <header>
+    <strong>Registro de incidentes de seguridad</strong>
+    {% if session.usuario_id %}
+    <nav>
+      <a href="{{ url_for('incidentes') }}">Incidentes</a>
+      <a href="{{ url_for('nuevo') }}">Reportar incidente</a>
+      <form method="post" action="{{ url_for('salir') }}">
+        <input type="hidden" name="token" value="{{ token_formulario() }}">
+        <button>Salir ({{ session.nombre }})</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% for mensaje in get_flashed_messages() %}<p class="aviso">{{ mensaje }}</p>{% endfor %}
+    {% block contenido %}{% endblock %}
+  </main>
+</body>
+</html>
