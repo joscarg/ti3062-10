@@ -118,6 +118,54 @@ const CAMPOS_EVIDENCIA = [
 const MAXIMO_MB = 25;
 const LADO_MAXIMO = 1600;
 
+const ESTADOS_PRUEBA = ['Pendiente', 'Aprobada', 'Fallida'];
+const CLASES_HALLAZGO = ['Falla', 'Desviación', 'Comportamiento esperado', 'Riesgo'];
+const NIVELES = ['Alto', 'Medio', 'Bajo'];
+const AREAS_GOBIERNO = ['Identidad', 'Acceso', 'Monitoreo', 'Continuidad', 'Respaldo'];
+
+const CAMPOS_PRUEBA = [
+  { id: 'id', texto: 'ID', requerido: true },
+  { id: 'objetivo', texto: 'Objetivo', requerido: true },
+  { id: 'control', texto: 'Controles NIST que verifica (separados por coma)', corto: 'Control NIST', requerido: true },
+  { id: 'comando', texto: 'Comando ejecutado', tipo: 'textarea', requerido: true, codigo: true },
+  { id: 'esperado', texto: 'Resultado esperado', tipo: 'textarea', requerido: true },
+  { id: 'obtenido', texto: 'Resultado obtenido (después de ejecutar)', corto: 'Resultado obtenido', tipo: 'textarea' },
+  { id: 'interpretacion', texto: 'Interpretación del resultado', corto: 'Interpretación', tipo: 'textarea' },
+  { id: 'fecha', texto: 'Fecha de ejecución', tipo: 'date' },
+  { id: 'estado', texto: 'Estado', opciones: () => ESTADOS_PRUEBA, requerido: true }
+];
+
+const CAMPOS_HALLAZGO = [
+  { id: 'id', texto: 'ID', requerido: true },
+  { id: 'clasificacion', texto: 'Clasificación', opciones: () => CLASES_HALLAZGO, requerido: true },
+  { id: 'prueba', texto: 'Prueba donde apareció (opcional)', corto: 'Prueba', opciones: () => datos.pruebas.map(p => p.id) },
+  { id: 'descripcion', texto: 'Descripción', tipo: 'textarea', requerido: true },
+  { id: 'impacto', texto: 'Riesgo e impacto', tipo: 'textarea', requerido: true },
+  { id: 'requerimiento', texto: 'RF/RNF relacionados (separados por coma)', corto: 'Requerimiento', requerido: true },
+  { id: 'control', texto: 'Controles NIST relacionados (separados por coma)', corto: 'Control NIST', requerido: true },
+  { id: 'correccion', texto: 'Corrección o mejora', tipo: 'textarea', requerido: true },
+  { id: 'estado', texto: 'Estado', opciones: () => ['Abierto', 'Corregido'], requerido: true }
+];
+
+const CAMPOS_RIESGO = [
+  { id: 'id', texto: 'ID', requerido: true },
+  { id: 'descripcion', texto: 'Riesgo residual', requerido: true },
+  { id: 'nivel', texto: 'Nivel de impacto', opciones: () => NIVELES, requerido: true },
+  { id: 'impacto', texto: 'Impacto en la continuidad del servicio', tipo: 'textarea', requerido: true },
+  { id: 'requerimiento', texto: 'RF/RNF afectados (separados por coma)', corto: 'Requerimiento', requerido: true },
+  { id: 'mejora', texto: 'Acción de mejora', tipo: 'textarea', requerido: true },
+  { id: 'control', texto: 'Control NIST de la mejora', requerido: true },
+  { id: 'area', texto: 'Área de Gobierno TI', opciones: () => AREAS_GOBIERNO, requerido: true },
+  { id: 'evidenciaImpacto', texto: 'Evidencia del impacto (prueba o dato que lo respalda)', corto: 'Evidencia del impacto', tipo: 'textarea', requerido: true }
+];
+
+const PILARES = [['confidencialidad', 'Confidencialidad'], ['integridad', 'Integridad'], ['disponibilidad', 'Disponibilidad']];
+const CAMPOS_CIA = PILARES.flatMap(([id, nombre]) => [
+  { id, texto: nombre + ': análisis e impacto en la operación', tipo: 'textarea', requerido: true },
+  { id: id + 'Controles', texto: nombre + ': controles que la protegen (separados por coma)', requerido: true }
+]);
+const CAMPOS_GOBIERNO = AREAS_GOBIERNO.map(a => ({ id: a, texto: 'Coherencia en ' + a.toLowerCase(), tipo: 'textarea', requerido: true }));
+
 const CAMPOS_PROYECTO = [
   { id: 'nombre', texto: 'Nombre del proyecto', requerido: true },
   { id: 'numeroLista', texto: 'Número de lista', requerido: true },
@@ -127,6 +175,7 @@ const CAMPOS_PROYECTO = [
 ];
 
 let datos;
+const abiertas = new Set(); // pruebas desplegadas, para que no se cierren al guardar
 let vistaActual = 'panel';
 
 // ---------- Persistencia (IndexedDB) ----------
@@ -164,9 +213,9 @@ function validar(obj) {
   for (const c of COLECCIONES) {
     if (!Array.isArray(obj[c]) || !obj[c].every(esObjeto)) throw new Error(`la sección "${c}" no es una lista válida`);
   }
-  for (const r of obj.bitacora) {
+  for (const r of [...obj.bitacora, ...obj.pruebas]) {
     if (r.evidencias !== undefined && !(Array.isArray(r.evidencias) && r.evidencias.every(esObjeto))) {
-      throw new Error('las evidencias de la bitácora no son una lista válida');
+      throw new Error('las evidencias no son una lista válida');
     }
   }
   return obj;
@@ -202,6 +251,8 @@ function dibujar() {
   else if (vistaActual === 'cloud') dibujarCloud(main);
   else if (vistaActual === 'nist') dibujarNist(main);
   else if (vistaActual === 'bitacora') dibujarBitacora(main);
+  else if (vistaActual === 'validacion') dibujarValidacion(main);
+  else if (vistaActual === 'cierre') dibujarCierre(main);
   else dibujarModulo(main, vistaActual);
 }
 
@@ -300,21 +351,34 @@ function lista(texto) {
   return String(texto || '').split(',').map(x => x.trim()).filter(Boolean);
 }
 
-function usoEnBitacora(id) {
-  const registro = datos.bitacora.find(r => lista(r.referencia).includes(id)
-    || (r.evidencias || []).some(e => lista(e.referencia).includes(id)));
-  return registro ? 'el registro ' + registro.id + ' de la bitácora' : '';
-}
-
+// Devuelve quién está citando un ID, para no dejar referencias rotas.
 function usos(nombre, id) {
-  if ((nombre === 'tareas' || nombre === 'controles') && usoEnBitacora(id)) return usoEnBitacora(id);
-  if (nombre === 'requerimientos') {
-    const control = datos.controles.find(c => lista(c.requerimiento).includes(id));
-    return control ? 'el control ' + control.id : '';
+  const cita = texto => lista(texto).includes(id);
+  const enEvidencias = r => (r.evidencias || []).some(e => cita(e.referencia));
+  const buscar = (coleccion, condicion, texto) => {
+    const registro = coleccion.find(condicion);
+    return registro ? texto + ' ' + registro.id : '';
+  };
+  if (nombre === 'tareas' || nombre === 'controles') {
+    const registro = buscar(datos.bitacora, r => cita(r.referencia) || enEvidencias(r), 'la bitácora, registro')
+      || buscar(datos.pruebas, enEvidencias, 'una captura de la prueba');
+    if (registro) return registro;
   }
-  if (nombre !== 'hitos' && nombre !== 'tareas') return '';
-  const tarea = datos.tareas.find(t => nombre === 'hitos' ? t.hito === id : dependencias(t).includes(id));
-  return tarea ? 'la tarea ' + tarea.id : '';
+  if (nombre === 'controles') {
+    return buscar(datos.pruebas, p => cita(p.control), 'la prueba')
+      || buscar(datos.hallazgos, h => cita(h.control), 'el hallazgo')
+      || buscar(datos.riesgos, r => cita(r.control), 'el riesgo')
+      || (PILARES.some(([p]) => cita((datos.cia || {})[p + 'Controles'])) ? 'el análisis CIA' : '');
+  }
+  if (nombre === 'requerimientos') {
+    return buscar(datos.controles, c => cita(c.requerimiento), 'el control')
+      || buscar(datos.hallazgos, h => cita(h.requerimiento), 'el hallazgo')
+      || buscar(datos.riesgos, r => cita(r.requerimiento), 'el riesgo');
+  }
+  if (nombre === 'pruebas') return buscar(datos.hallazgos, h => h.prueba === id, 'el hallazgo');
+  if (nombre === 'hitos') return buscar(datos.tareas, t => t.hito === id, 'la tarea');
+  if (nombre === 'tareas') return buscar(datos.tareas, t => dependencias(t).includes(id), 'la tarea');
+  return '';
 }
 
 function dibujarModulo(main, nombre) {
@@ -527,7 +591,8 @@ function hoy() {
 }
 
 function abrirEn(main, despuesDe, form) {
-  main.querySelector('form')?.remove();
+  main.querySelector('form.emergente')?.remove();
+  form.className = 'emergente';
   despuesDe.after(form);
   form.scrollIntoView({ behavior: 'smooth' });
 }
@@ -543,8 +608,8 @@ function formularioRegistro(original) {
   });
 }
 
-function formularioEvidencia(registro, original) {
-  return crearFormulario(CAMPOS_EVIDENCIA, original || { referencia: lista(registro.referencia)[0] }, async nuevo => {
+function formularioEvidencia(registro, original, referencia) {
+  return crearFormulario(CAMPOS_EVIDENCIA, original || { referencia }, async nuevo => {
     const { archivo, ...evidencia } = nuevo;
     const error = revisarReferencia(evidencia.referencia);
     if (error) return avisar(error);
@@ -560,6 +625,41 @@ function formularioEvidencia(registro, original) {
     else (registro.evidencias = registro.evidencias || []).push(evidencia);
     guardarYAvisar('Evidencia guardada.');
   });
+}
+
+function botonAdjuntar(main, ficha, registro, referencia) {
+  const adjuntar = crear('button', 'Adjuntar captura', { type: 'button' });
+  adjuntar.onclick = () => abrirEn(main, ficha, formularioEvidencia(registro, null, referencia));
+  return adjuntar;
+}
+
+function crearGaleria(main, ficha, registro, referencia) {
+  const galeria = crear('div', null, { class: 'galeria' });
+  for (const evidencia of registro.evidencias || []) {
+    const figura = crear('figure');
+    if (esImagen(evidencia.imagen)) {
+      const boton = crear('button', null, { type: 'button', class: 'miniatura', title: 'Ampliar' });
+      boton.append(crear('img', null, { src: evidencia.imagen, alt: evidencia.titulo }));
+      boton.onclick = () => ampliar(evidencia);
+      figura.append(boton);
+    }
+    const pie = crear('figcaption');
+    pie.append(crear('strong', evidencia.titulo), crear('p', evidencia.descripcion),
+      crear('small', 'Referencia: ' + evidencia.referencia));
+    const editar = crear('button', 'Editar', { type: 'button' });
+    editar.onclick = () => abrirEn(main, ficha, formularioEvidencia(registro, evidencia, referencia));
+    const quitar = crear('button', 'Eliminar', { type: 'button' });
+    quitar.onclick = () => {
+      if (!confirm(`¿Eliminar la evidencia "${evidencia.titulo}"?`)) return;
+      registro.evidencias = registro.evidencias.filter(e => e !== evidencia);
+      guardarYAvisar('Evidencia eliminada.');
+    };
+    const botones = crear('div');
+    botones.append(editar, quitar);
+    figura.append(pie, botones);
+    galeria.append(figura);
+  }
+  return galeria;
 }
 
 function dibujarBitacora(main) {
@@ -585,34 +685,9 @@ function dibujarBitacora(main) {
       crear('pre', registro.comando),
       crear('p', registro.justificacion, { class: 'texto' }));
 
-    const galeria = crear('div', null, { class: 'galeria' });
-    for (const evidencia of registro.evidencias || []) {
-      const figura = crear('figure');
-      if (esImagen(evidencia.imagen)) {
-        const boton = crear('button', null, { type: 'button', class: 'miniatura', title: 'Ampliar' });
-        boton.append(crear('img', null, { src: evidencia.imagen, alt: evidencia.titulo }));
-        boton.onclick = () => ampliar(evidencia);
-        figura.append(boton);
-      }
-      const pie = crear('figcaption');
-      pie.append(crear('strong', evidencia.titulo), crear('p', evidencia.descripcion),
-        crear('small', 'Referencia: ' + evidencia.referencia));
-      const editar = crear('button', 'Editar', { type: 'button' });
-      editar.onclick = () => abrirEn(main, ficha, formularioEvidencia(registro, evidencia));
-      const quitar = crear('button', 'Eliminar', { type: 'button' });
-      quitar.onclick = () => {
-        if (!confirm(`¿Eliminar la evidencia "${evidencia.titulo}"?`)) return;
-        registro.evidencias = registro.evidencias.filter(e => e !== evidencia);
-        guardarYAvisar('Evidencia eliminada.');
-      };
-      const botones = crear('div');
-      botones.append(editar, quitar);
-      figura.append(pie, botones);
-      galeria.append(figura);
-    }
-
-    const adjuntar = crear('button', 'Adjuntar captura', { type: 'button' });
-    adjuntar.onclick = () => abrirEn(main, ficha, formularioEvidencia(registro, null));
+    const referencia = lista(registro.referencia)[0];
+    const galeria = crearGaleria(main, ficha, registro, referencia);
+    const adjuntar = botonAdjuntar(main, ficha, registro, referencia);
     const editar = crear('button', 'Editar registro', { type: 'button' });
     editar.onclick = () => abrirEn(main, ficha, formularioRegistro(registro));
     const borrar = crear('button', 'Eliminar registro', { type: 'button' });
@@ -626,6 +701,144 @@ function dibujarBitacora(main) {
     ficha.append(galeria, botones);
     main.append(ficha);
   }
+}
+
+// ---------- Validación y cierre ----------
+function noExisten(texto, coleccion) {
+  return lista(texto).filter(x => !datos[coleccion].some(r => r.id === x));
+}
+
+function revisarFicha(nombre, nuevo, original) {
+  if (datos[nombre].some(r => r !== original && r.id === nuevo.id)) return `El ID ${nuevo.id} ya existe.`;
+  const enUso = original && original.id !== nuevo.id && usos(nombre, original.id);
+  if (enUso) return `No se puede cambiar el ID: lo usa ${enUso}.`;
+  const controles = noExisten(nuevo.control, 'controles');
+  if (controles.length) return `Control no existe: ${controles.join(', ')}.`;
+  const requerimientos = noExisten(nuevo.requerimiento, 'requerimientos');
+  if (requerimientos.length) return `Requerimiento no existe: ${requerimientos.join(', ')}.`;
+  if (nombre === 'pruebas' && nuevo.estado !== 'Pendiente' && !(nuevo.obtenido && nuevo.fecha)) {
+    return 'Para marcarla como ejecutada escribe el resultado obtenido y la fecha.';
+  }
+  return '';
+}
+
+// Tarjetas con formulario para pruebas, hallazgos y riesgos.
+function dibujarFichas(main, { nombre, titulo, campos, prefijo, encabezado, conCapturas }) {
+  const seccion = crear('section');
+  main.append(seccion);
+  const siguiente = () => {
+    const numeros = datos[nombre].map(r => Number(String(r.id).replace(/\D/g, '')) || 0);
+    return prefijo + (Math.max(0, ...numeros) + 1);
+  };
+  const formulario = original => crearFormulario(campos, original || { id: siguiente() }, nuevo => {
+    const error = revisarFicha(nombre, nuevo, original);
+    if (error) return avisar(error);
+    if (original) Object.assign(original, nuevo);
+    else datos[nombre].push(conCapturas ? { ...nuevo, evidencias: [] } : nuevo);
+    guardarYAvisar('Cambios guardados.');
+  });
+  const agregar = crear('button', 'Agregar', { type: 'button' });
+  agregar.onclick = () => abrirEn(main, agregar, formulario(null));
+  seccion.append(crear('h2', titulo), agregar);
+  if (!datos[nombre].length) seccion.append(crear('p', 'Todavía no hay registros.'));
+
+  const ordenados = [...datos[nombre]].sort((a, b) =>
+    String(a.id).localeCompare(String(b.id), 'es', { numeric: true }));
+  for (const registro of ordenados) {
+    const ficha = crear(conCapturas ? 'details' : 'article', null, { class: 'ficha' });
+    if (conCapturas) {
+      ficha.open = abiertas.has(registro.id);
+      ficha.ontoggle = () => ficha.open ? abiertas.add(registro.id) : abiertas.delete(registro.id);
+      ficha.append(crear('summary', encabezado(registro)));
+    } else ficha.append(crear('h3', encabezado(registro)));
+    for (const c of campos) {
+      if (c.id === 'id' || !registro[c.id] || (conCapturas && (c.id === 'objetivo' || c.id === 'estado'))) continue;
+      const etiqueta = c.corto || c.texto;
+      if (c.codigo) ficha.append(crear('pre', registro[c.id]));
+      else {
+        const parrafo = crear('p', null, { class: 'texto' });
+        parrafo.append(crear('strong', etiqueta + ': '), registro[c.id]);
+        ficha.append(parrafo);
+      }
+    }
+    const botones = crear('div', null, { class: 'acciones' });
+    if (conCapturas) {
+      const referencia = lista(registro.control)[0];
+      if (registro.estado !== 'Pendiente' && !(registro.evidencias || []).length) {
+        ficha.append(crear('p', 'Falta adjuntar la captura de esta prueba.', { class: 'cuidado' }));
+      }
+      ficha.append(crearGaleria(main, ficha, registro, referencia));
+      botones.append(botonAdjuntar(main, ficha, registro, referencia));
+    }
+    const editar = crear('button', 'Editar', { type: 'button' });
+    editar.onclick = () => abrirEn(main, ficha, formulario(registro));
+    const borrar = crear('button', 'Eliminar', { type: 'button' });
+    borrar.onclick = () => {
+      const quien = usos(nombre, registro.id);
+      if (quien) return avisar(`No se puede eliminar ${registro.id}: lo usa ${quien}.`);
+      if (!confirm(`¿Eliminar ${registro.id}?`)) return;
+      datos[nombre] = datos[nombre].filter(r => r !== registro);
+      guardarYAvisar('Registro eliminado.');
+    };
+    botones.append(editar, borrar);
+    ficha.append(botones);
+    seccion.append(ficha);
+  }
+}
+
+// Cruza cada control con las pruebas que lo verifican.
+function dibujarVerificacion(main) {
+  const tabla = crear('table');
+  const cabecera = crear('tr');
+  for (const t of ['Control', 'Nombre', 'Estado del control', 'Pruebas y resultado']) cabecera.append(crear('th', t));
+  tabla.append(cabecera);
+  let sinPrueba = 0;
+  for (const control of datos.controles) {
+    const pruebas = datos.pruebas.filter(p => lista(p.control).includes(control.id));
+    const heredado = control.estado === 'Heredado del proveedor';
+    if (!pruebas.length && !heredado) sinPrueba++;
+    const fila = crear('tr');
+    for (const valor of [control.id, control.nombre, control.estado,
+      pruebas.map(p => `${p.id}: ${p.estado}`).join(' · ') || (heredado ? 'Lo verifica el proveedor' : 'Sin prueba')]) {
+      fila.append(crear('td', valor));
+    }
+    tabla.append(fila);
+  }
+  const contenedor = crear('div', null, { class: 'tabla' });
+  contenedor.append(tabla);
+  main.append(crear('h2', 'Verificación de controles'),
+    crear('p', `Controles sin prueba asociada: ${sinPrueba}.`), contenedor);
+}
+
+function dibujarValidacion(main) {
+  dibujarFichas(main, {
+    nombre: 'pruebas', titulo: 'Pruebas', campos: CAMPOS_PRUEBA, prefijo: 'P', conCapturas: true,
+    encabezado: p => `${p.id} · ${p.estado} · ${p.objetivo}`
+  });
+  dibujarFichas(main, {
+    nombre: 'hallazgos', titulo: 'Hallazgos y contraste con NIST', campos: CAMPOS_HALLAZGO, prefijo: 'HZ',
+    encabezado: h => `${h.id} · ${h.clasificacion} · ${h.estado}`
+  });
+  dibujarVerificacion(main);
+}
+
+function dibujarCierre(main) {
+  main.append(crear('h2', 'Análisis CIA'),
+    crearFormulario(CAMPOS_CIA, datos.cia || {}, nuevo => {
+      const malos = PILARES.flatMap(([p]) => noExisten(nuevo[p + 'Controles'], 'controles'));
+      if (malos.length) return avisar(`Control no existe: ${malos.join(', ')}.`);
+      datos.cia = nuevo;
+      guardarYAvisar('Análisis CIA guardado.');
+    }));
+  dibujarFichas(main, {
+    nombre: 'riesgos', titulo: 'Riesgos residuales y acciones de mejora', campos: CAMPOS_RIESGO, prefijo: 'R',
+    encabezado: r => `${r.id} · Impacto ${r.nivel}`
+  });
+  main.append(crear('h2', 'Coherencia con Gobierno TI'),
+    crearFormulario(CAMPOS_GOBIERNO, datos.gobierno || {}, nuevo => {
+      datos.gobierno = nuevo;
+      guardarYAvisar('Gobierno TI guardado.');
+    }));
 }
 
 // ---------- Exportar / importar ----------
