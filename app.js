@@ -31,6 +31,11 @@ const CAMPOS_ALTERNATIVA = [
   { id: 'riesgos', texto: 'Riesgos', tipo: 'textarea', requerido: true }
 ];
 
+const CAPAS = ['Identidad', 'Red', 'Aplicación', 'Proveedor'];
+const ESTADOS_CONTROL = ['Planificado', 'Implementado', 'Heredado del proveedor'];
+
+const CAMPOS_CAPAS = CAPAS.map(c => ({ id: c, texto: 'Rol técnico de la capa ' + c, tipo: 'textarea' }));
+
 // Cada módulo con tabla y formulario se describe aquí.
 const MODULOS = {
   hitos: {
@@ -47,6 +52,29 @@ const MODULOS = {
       { id: 'id', texto: 'ID (RF-XX o RNF-XX)', corto: 'ID', requerido: true },
       { id: 'tipo', texto: 'Tipo', opciones: () => TIPOS_REQ, requerido: true },
       { id: 'descripcion', texto: 'Descripción', tipo: 'textarea', requerido: true }
+    ]
+  },
+  componentes: {
+    titulo: 'Componentes con control de acceso',
+    campos: [
+      { id: 'id', texto: 'ID', requerido: true },
+      { id: 'nombre', texto: 'Componente', requerido: true },
+      { id: 'tipo', texto: 'Tipo', opciones: () => ['Usuarios', 'Roles', 'Endpoint', 'Base de datos', 'Servidor'], requerido: true },
+      { id: 'acceso', texto: 'Control de acceso', tipo: 'textarea', requerido: true },
+      { id: 'rolProtector', texto: 'Rol protector', tipo: 'textarea', requerido: true }
+    ]
+  },
+  controles: {
+    titulo: 'Controles NIST SP 800-53 Rev. 5',
+    campos: [
+      { id: 'id', texto: 'Código (ej. AC-6 o IA-2(1))', corto: 'Código', requerido: true },
+      { id: 'nombre', texto: 'Nombre del control', corto: 'Control', requerido: true },
+      { id: 'capa', texto: 'Capa', opciones: () => CAPAS, requerido: true },
+      { id: 'riesgo', texto: 'Riesgo mitigado', tipo: 'textarea', requerido: true },
+      { id: 'punto', texto: 'Punto de aplicación', tipo: 'textarea', requerido: true },
+      { id: 'requerimiento', texto: 'Requerimientos (IDs separados por coma)', corto: 'Requerimiento', requerido: true },
+      { id: 'impacto', texto: 'Impacto', tipo: 'textarea', requerido: true },
+      { id: 'estado', texto: 'Estado', opciones: () => ESTADOS_CONTROL, requerido: true }
     ]
   },
   tareas: {
@@ -142,6 +170,7 @@ function dibujar() {
   else if (vistaActual === 'proyecto') dibujarProyecto(main);
   else if (vistaActual === 'problematica') dibujarProblematica(main);
   else if (vistaActual === 'cloud') dibujarCloud(main);
+  else if (vistaActual === 'nist') dibujarNist(main);
   else dibujarModulo(main, vistaActual);
 }
 
@@ -219,6 +248,11 @@ function revisar(nombre, nuevo, original) {
     const patron = nuevo.tipo === 'Funcional' ? /^RF-\d{2}$/ : /^RNF-\d{2}$/;
     if (!patron.test(nuevo.id)) return 'Usa RF-XX para los funcionales y RNF-XX para los no funcionales.';
   }
+  if (nombre === 'controles') {
+    if (!/^[A-Z]{2}-\d{1,2}(\(\d{1,2}\))?$/.test(nuevo.id)) return 'El código debe verse como AC-6 o IA-2(1).';
+    const malos = lista(nuevo.requerimiento).filter(x => !datos.requerimientos.some(q => q.id === x));
+    if (malos.length) return `Requerimiento no existe: ${malos.join(', ')}.`;
+  }
   if (nombre === 'tareas') {
     if (nuevo.termino < nuevo.inicio) return 'El término no puede ser anterior al inicio.';
     const malas = dependencias(nuevo).filter(d => d === nuevo.id || !datos.tareas.some(t => t.id === d));
@@ -227,7 +261,15 @@ function revisar(nombre, nuevo, original) {
   return '';
 }
 
+function lista(texto) {
+  return String(texto || '').split(',').map(x => x.trim()).filter(Boolean);
+}
+
 function usos(nombre, id) {
+  if (nombre === 'requerimientos') {
+    const control = datos.controles.find(c => lista(c.requerimiento).includes(id));
+    return control ? 'el control ' + control.id : '';
+  }
   if (nombre !== 'hitos' && nombre !== 'tareas') return '';
   const tarea = datos.tareas.find(t => nombre === 'hitos' ? t.hito === id : dependencias(t).includes(id));
   return tarea ? 'la tarea ' + tarea.id : '';
@@ -375,6 +417,20 @@ function dibujarCloud(main) {
     crearFormulario(camposSeleccion, seleccion, nuevo => {
       datos.seleccion = nuevo;
       guardarYAvisar('Selección guardada.');
+    }));
+}
+
+function dibujarNist(main) {
+  datos.componentes = datos.componentes || [];
+  for (const nombre of ['componentes', 'controles']) {
+    const seccion = crear('section');
+    main.append(seccion);
+    dibujarModulo(seccion, nombre);
+  }
+  main.append(crear('h2', 'Integración por capas'),
+    crearFormulario(CAMPOS_CAPAS, datos.capas || {}, nuevo => {
+      datos.capas = nuevo;
+      guardarYAvisar('Capas guardadas.');
     }));
 }
 
