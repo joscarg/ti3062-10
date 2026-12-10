@@ -11,9 +11,10 @@ Sistema web de gestión y planificación del Proyecto Integrador TI3062: registr
 2. Los cambios se guardan en el navegador (IndexedDB).
 3. Usa **Exportar JSON** para respaldar y reemplaza `data/proyecto-10.json` en el repositorio.
 4. Usa **Importar JSON** para restaurar el proyecto.
+5. En **Documento**, usa **Generar PDF** y elige "Guardar como PDF".
 
 Para probarlo en tu computador: `python3 -m http.server 8000` y abre http://localhost:8000
 
 ## Estado
 
-Etapa 6: panel, tareas, hitos, datos del proyecto, problemática, requerimientos, análisis cloud, controles NIST, bitácora con evidencias, validación, cierre y exportación/importación.
+Etapa 7: sistema completo: panel, planificación, problemática, requerimientos, análisis cloud, controles NIST, bitácora con evidencias, validación, cierre, generación del PDF y exportación/importación.

@@ -253,6 +253,7 @@ function dibujar() {
   else if (vistaActual === 'bitacora') dibujarBitacora(main);
   else if (vistaActual === 'validacion') dibujarValidacion(main);
   else if (vistaActual === 'cierre') dibujarCierre(main);
+  else if (vistaActual === 'documento') dibujarDocumento(main);
   else dibujarModulo(main, vistaActual);
 }
 

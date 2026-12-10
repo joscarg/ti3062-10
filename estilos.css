@@ -38,3 +38,38 @@ figure { margin: 0; border: 1px solid #e3e6ee; border-radius: 8px; padding: .5re
 .visor img { display: block; max-width: 100%; margin-top: .5rem; }
 summary { cursor: pointer; font-weight: 600; }
 section > p { margin-bottom: 0; }
+
+/* ---------- Documento ---------- */
+.documento { background: #fff; max-width: 210mm; margin: 0 auto; padding: 15mm; font-size: 10pt; overflow-wrap: break-word; }
+.documento a, .documento pre { overflow-wrap: anywhere; }
+.documento td.codigo { white-space: nowrap; }
+.documento h1 { font-size: 20pt; margin: 0 0 8mm; }
+.documento h2 { font-size: 14pt; border-bottom: 2px solid #1f2a44; padding-bottom: 2mm; }
+.documento h3 { font-size: 11.5pt; margin: 6mm 0 2mm; }
+.documento h4 { font-size: 10.5pt; margin: 5mm 0 1mm; }
+.documento p { margin: 1.5mm 0; }
+.documento section { margin-top: 10mm; }
+.documento th, .documento td { border: 1px solid #c8cedb; padding: 1.2mm 1.6mm; }
+.documento th { background: #e9ecf3; }
+.documento table.chica { font-size: 8pt; }
+.documento pre { background: #f4f5f7; padding: 2mm; white-space: pre-wrap; font-size: 8.5pt; }
+.documento figure { margin: 3mm 0; }
+.documento figure img { display: block; max-width: 100%; max-height: 105mm; margin-bottom: 2mm; border: 1px solid #e3e6ee; }
+.cronograma { font-size: 8pt; }
+.cronograma .fila { display: grid; grid-template-columns: 32mm 1fr; align-items: center; border-bottom: 1px solid #e3e6ee; min-height: 5.5mm; }
+.cronograma .pista { position: relative; height: 3.5mm; }
+.cronograma .escala span { position: absolute; top: 0; line-height: 3.5mm; }
+.cronograma .barra { position: absolute; top: 0; bottom: 0; background: #b7bfd1; border-radius: 2px; }
+.cronograma .barra.curso { background: #d58a17; }
+.cronograma .barra.hecha { background: #2f7d4f; }
+.documento, .documento * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page { size: A4; margin: 16mm 14mm; @bottom-center { content: counter(page); font-size: 9pt; } }
+@media print {
+  header, nav, #aviso, .no-imprimir { display: none; }
+  body { background: #fff; }
+  main { padding: 0; }
+  .documento { max-width: none; margin: 0; padding: 0; }
+  .documento section { break-before: page; margin-top: 0; }
+  .documento h2, .documento h3, .documento h4 { break-after: avoid; }
+  .documento tr, .documento figure, .cronograma { break-inside: avoid; }
+}
