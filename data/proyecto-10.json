@@ -98,7 +98,7 @@
       "inicio": "2026-12-10",
       "termino": "2026-12-12",
       "dependencia": "T01",
-      "estado": "En curso"
+      "estado": "Completada"
     },
     {
       "id": "T04",
@@ -208,7 +208,7 @@
     {
       "id": "RF-04",
       "tipo": "Funcional",
-      "descripcion": "Exigir inicio de sesión para ver el listado"
+      "descripcion": "Exigir inicio de sesión para reportar y ver incidentes"
     },
     {
       "id": "RNF-01",
@@ -266,7 +266,328 @@
       "riesgos": "Errores de configuración por menor experiencia y costos por tráfico o recursos encendidos."
     }
   ],
-  "controles": [],
+  "controles": [
+    {
+      "id": "AC-2",
+      "nombre": "Account Management",
+      "capa": "Identidad",
+      "riesgo": "Cuentas sin dueño o innecesarias",
+      "punto": "3 usuarios en ambos servidores",
+      "requerimiento": "RNF-02",
+      "impacto": "Cada acción tiene un responsable",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-3",
+      "nombre": "Access Enforcement",
+      "capa": "Aplicación",
+      "riesgo": "Consulta de incidentes sin autorización",
+      "punto": "Inicio de sesión de la aplicación y permisos de directorios",
+      "requerimiento": "RF-02, RF-04",
+      "impacto": "Solo usuarios autorizados ven los datos",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-4",
+      "nombre": "Information Flow Enforcement",
+      "capa": "Red",
+      "riesgo": "Tráfico directo desde Internet hacia la base de datos",
+      "punto": "sg-bd-10 acepta solo a sg-web-10",
+      "requerimiento": "RNF-01",
+      "impacto": "El único camino a los datos es web-10",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-5",
+      "nombre": "Separation of Duties",
+      "capa": "Identidad",
+      "riesgo": "Una persona administra, desarrolla y audita sin control",
+      "punto": "Grupos de administración, desarrollo y auditoría",
+      "requerimiento": "RNF-02",
+      "impacto": "Reduce abusos y errores sin detectar",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-6",
+      "nombre": "Least Privilege",
+      "capa": "Identidad",
+      "riesgo": "Uso excesivo de privilegios",
+      "punto": "Reglas en /etc/sudoers.d/ y usuario app_10",
+      "requerimiento": "RNF-02",
+      "impacto": "Limita el daño si una cuenta es comprometida",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-6(9)",
+      "nombre": "Log Use of Privileged Functions",
+      "capa": "Identidad",
+      "riesgo": "Uso de sudo sin rastro",
+      "punto": "Regla de auditd sobre sudo en ambos servidores",
+      "requerimiento": "RNF-02",
+      "impacto": "Permite investigar acciones privilegiadas",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-7",
+      "nombre": "Unsuccessful Logon Attempts",
+      "capa": "Identidad",
+      "riesgo": "Intentos repetidos de adivinar el acceso",
+      "punto": "MaxAuthTries 3 en SSH",
+      "requerimiento": "RNF-02",
+      "impacto": "Corta la conexión tras varios fallos",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-10",
+      "nombre": "Concurrent Session Control",
+      "capa": "Identidad",
+      "riesgo": "Exceso de sesiones abiertas",
+      "punto": "MaxSessions en SSH, por conexión",
+      "requerimiento": "RNF-02",
+      "impacto": "Limita el uso de cada conexión",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-12",
+      "nombre": "Session Termination",
+      "capa": "Identidad",
+      "riesgo": "Sesiones colgadas que quedan abiertas",
+      "punto": "ClientAliveInterval y ClientAliveCountMax",
+      "requerimiento": "RNF-02",
+      "impacto": "Cierra sesiones cuyo cliente no responde",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AC-17",
+      "nombre": "Remote Access",
+      "capa": "Red",
+      "riesgo": "Administración remota expuesta",
+      "punto": "SSH desde la IP de la estudiante; bd-10 solo desde web-10",
+      "requerimiento": "RNF-02",
+      "impacto": "Reduce quién puede intentar conectarse",
+      "estado": "Planificado"
+    },
+    {
+      "id": "IA-2",
+      "nombre": "Identification and Authentication (Organizational Users)",
+      "capa": "Identidad",
+      "riesgo": "Suplantación de usuarios",
+      "punto": "Cuenta individual con llave ED25519",
+      "requerimiento": "RNF-02",
+      "impacto": "Cada acceso queda identificado",
+      "estado": "Planificado"
+    },
+    {
+      "id": "IA-2(1)",
+      "nombre": "Multi-factor Authentication to Privileged Accounts",
+      "capa": "Identidad",
+      "riesgo": "Robo de la llave del administrador",
+      "punto": "TOTP obligatorio para el grupo administrador",
+      "requerimiento": "RNF-02",
+      "impacto": "La llave sola no basta para entrar",
+      "estado": "Planificado"
+    },
+    {
+      "id": "IA-5",
+      "nombre": "Authenticator Management",
+      "capa": "Identidad",
+      "riesgo": "Credenciales débiles o compartidas",
+      "punto": "Llaves por usuario y PasswordAuthentication no",
+      "requerimiento": "RNF-02",
+      "impacto": "Elimina el acceso SSH por contraseña",
+      "estado": "Planificado"
+    },
+    {
+      "id": "IA-5(1)",
+      "nombre": "Password-based Authentication",
+      "capa": "Aplicación",
+      "riesgo": "Filtración de contraseñas de la aplicación",
+      "punto": "Contraseñas almacenadas como hash",
+      "requerimiento": "RF-04",
+      "impacto": "Una copia de la base no revela las contraseñas",
+      "estado": "Planificado"
+    },
+    {
+      "id": "IA-5(7)",
+      "nombre": "No Embedded Unencrypted Static Authenticators",
+      "capa": "Aplicación",
+      "riesgo": "Contraseña de la base de datos publicada",
+      "punto": "Credenciales en un archivo fuera del código",
+      "requerimiento": "RNF-01",
+      "impacto": "El código público no entrega acceso",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AU-2",
+      "nombre": "Event Logging",
+      "capa": "Identidad",
+      "riesgo": "No saber qué eventos importan",
+      "punto": "Reglas sobre sudo, passwd, sudoers, sshd_config y accesos SSH",
+      "requerimiento": "RNF-02",
+      "impacto": "Define lo que se registra",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AU-6",
+      "nombre": "Audit Record Review, Analysis, and Reporting",
+      "capa": "Identidad",
+      "riesgo": "Eventos registrados que nadie revisa",
+      "punto": "Usuario audit10 con ausearch y aureport",
+      "requerimiento": "RNF-02",
+      "impacto": "Permite detectar actividad sospechosa",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AU-9",
+      "nombre": "Protection of Audit Information",
+      "capa": "Identidad",
+      "riesgo": "Alteración o borrado de los registros",
+      "punto": "Permisos restringidos sobre /var/log/audit",
+      "requerimiento": "RNF-02",
+      "impacto": "Conserva la evidencia",
+      "estado": "Planificado"
+    },
+    {
+      "id": "AU-12",
+      "nombre": "Audit Record Generation",
+      "capa": "Identidad",
+      "riesgo": "Falta de evidencia ante un incidente",
+      "punto": "auditd activo en web-10 y bd-10",
+      "requerimiento": "RNF-02",
+      "impacto": "Genera la trazabilidad",
+      "estado": "Planificado"
+    },
+    {
+      "id": "CM-6",
+      "nombre": "Configuration Settings",
+      "capa": "Identidad",
+      "riesgo": "Configuración insegura por defecto",
+      "punto": "Parámetros de sshd_config en ambos servidores",
+      "requerimiento": "RNF-02",
+      "impacto": "Deja una configuración segura y repetible",
+      "estado": "Planificado"
+    },
+    {
+      "id": "CM-7",
+      "nombre": "Least Functionality",
+      "capa": "Red",
+      "riesgo": "Puertos o servicios innecesarios",
+      "punto": "UFW en ambos servidores",
+      "requerimiento": "RNF-01",
+      "impacto": "Reduce la superficie de ataque",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SC-7",
+      "nombre": "Boundary Protection",
+      "capa": "Red",
+      "riesgo": "Intrusión desde Internet",
+      "punto": "VPC-10, subredes pública y privada, IGW y Security Groups",
+      "requerimiento": "RNF-01",
+      "impacto": "Aísla la base de datos",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SC-7(5)",
+      "nombre": "Deny by Default, Allow by Exception",
+      "capa": "Red",
+      "riesgo": "Tráfico no previsto",
+      "punto": "Security Groups y UFW",
+      "requerimiento": "RNF-01",
+      "impacto": "Solo pasa lo permitido expresamente",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SC-8",
+      "nombre": "Transmission Confidentiality and Integrity",
+      "capa": "Red",
+      "riesgo": "Interceptación de datos en tránsito",
+      "punto": "HTTPS en web-10 y SSH",
+      "requerimiento": "RF-01, RF-04",
+      "impacto": "Protege credenciales y reportes",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SC-28",
+      "nombre": "Protection of Information at Rest",
+      "capa": "Aplicación",
+      "riesgo": "Lectura de respaldos por terceros",
+      "punto": "/respaldos en bd-10",
+      "requerimiento": "RNF-03",
+      "impacto": "Protege las copias almacenadas",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SC-28(1)",
+      "nombre": "Cryptographic Protection",
+      "capa": "Aplicación",
+      "riesgo": "Respaldos legibles si se copia el volumen",
+      "punto": "Volumen LUKS",
+      "requerimiento": "RNF-03",
+      "impacto": "Con el volumen cerrado los datos son ilegibles",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SC-5",
+      "nombre": "Denial-of-service Protection",
+      "capa": "Aplicación",
+      "riesgo": "Saturación que vuelve lenta la aplicación",
+      "punto": "Límites de conexiones y tamaño de petición en web-10",
+      "requerimiento": "RNF-04",
+      "impacto": "Ayuda a mantener el tiempo de respuesta",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SI-2",
+      "nombre": "Flaw Remediation",
+      "capa": "Aplicación",
+      "riesgo": "Software con vulnerabilidades conocidas",
+      "punto": "Actualizaciones con apt en ambos servidores",
+      "requerimiento": "RNF-01",
+      "impacto": "Reduce fallas explotables",
+      "estado": "Planificado"
+    },
+    {
+      "id": "SI-10",
+      "nombre": "Information Input Validation",
+      "capa": "Aplicación",
+      "riesgo": "Inyección SQL o datos inválidos",
+      "punto": "Formulario con validación y consultas preparadas",
+      "requerimiento": "RF-01, RF-03",
+      "impacto": "Protege la integridad de la base",
+      "estado": "Planificado"
+    },
+    {
+      "id": "CP-9",
+      "nombre": "System Backup",
+      "capa": "Proveedor",
+      "riesgo": "Pérdida de datos",
+      "punto": "Respaldo diario con cron y snapshots de EBS",
+      "requerimiento": "RNF-03",
+      "impacto": "Permite recuperar la información",
+      "estado": "Planificado"
+    },
+    {
+      "id": "CP-10",
+      "nombre": "System Recovery and Reconstitution",
+      "capa": "Aplicación",
+      "riesgo": "Respaldo que no se puede restaurar",
+      "punto": "Restauración probada en bd-10",
+      "requerimiento": "RNF-03",
+      "impacto": "Comprueba que la recuperación funciona",
+      "estado": "Planificado"
+    },
+    {
+      "id": "PE-3",
+      "nombre": "Physical Access Control",
+      "capa": "Proveedor",
+      "riesgo": "Acceso físico a los equipos",
+      "punto": "Centros de datos de AWS",
+      "requerimiento": "RNF-03",
+      "impacto": "Control heredado del proveedor",
+      "estado": "Heredado del proveedor"
+    }
+  ],
   "bitacora": [],
   "pruebas": [],
   "hallazgos": [],
@@ -275,5 +596,62 @@
     "proveedor": "AWS",
     "justificacion": "Las tres alternativas cubren las capacidades técnicas. Se elige AWS porque está disponible en AWS Academy y permite cumplir: RF-01 a RF-04 con dos máquinas Ubuntu (aplicación y MariaDB); RNF-01 con una subred privada y un Security Group que solo acepta a sg-web-10; RNF-02 con llave SSH, TOTP y auditd en el sistema operativo; RNF-03 con respaldo diario cifrado y snapshots; RNF-04 con instancias pequeñas, que se verificará con una prueba. En costo mensual estimado, Google Cloud es el más bajo (17,19 USD) y AWS (21,61 USD) es similar a Azure (21,81 USD). Se mantiene AWS porque es el entorno disponible en AWS Academy.",
     "gobiernoTI": "Identidad: usuarios por grupo funcional. Acceso: mínimo privilegio con Security Groups, firewall y sudo. Monitoreo: auditd. Continuidad: snapshots y restauración probada. Respaldo: copia diaria en volumen cifrado."
+  },
+  "componentes": [
+    {
+      "id": "C01",
+      "nombre": "Usuarios Linux admin10, dev10 y audit10",
+      "tipo": "Usuarios",
+      "acceso": "Llave ED25519 propia; TOTP para el administrador",
+      "rolProtector": "Identifican quién hace cada acción en los servidores"
+    },
+    {
+      "id": "C02",
+      "nombre": "Grupos de administración, desarrollo y auditoría",
+      "tipo": "Roles",
+      "acceso": "Permisos de directorio y reglas sudo por grupo",
+      "rolProtector": "Separan funciones y limitan privilegios"
+    },
+    {
+      "id": "C03",
+      "nombre": "Usuarios de la aplicación de incidentes",
+      "tipo": "Usuarios",
+      "acceso": "Inicio de sesión con contraseña almacenada como hash",
+      "rolProtector": "Impiden que personas no autorizadas vean incidentes"
+    },
+    {
+      "id": "C04",
+      "nombre": "Endpoint de reporte de incidentes",
+      "tipo": "Endpoint",
+      "acceso": "Sesión iniciada y validación de los datos",
+      "rolProtector": "Evita registros anónimos y entradas maliciosas"
+    },
+    {
+      "id": "C05",
+      "nombre": "Endpoint de listado de incidentes",
+      "tipo": "Endpoint",
+      "acceso": "Sesión iniciada",
+      "rolProtector": "Protege la confidencialidad del historial"
+    },
+    {
+      "id": "C06",
+      "nombre": "Base de datos ti3062_10",
+      "tipo": "Base de datos",
+      "acceso": "Usuario app_10 con SELECT e INSERT, solo desde web-10",
+      "rolProtector": "Impide modificar o borrar el historial desde la aplicación"
+    },
+    {
+      "id": "C07",
+      "nombre": "Acceso SSH a web-10 y bd-10",
+      "tipo": "Servidor",
+      "acceso": "Security Groups, AllowGroups y sin contraseña ni root",
+      "rolProtector": "Cierra el acceso administrativo no autorizado"
+    }
+  ],
+  "capas": {
+    "Identidad": "Define quién entra y qué puede hacer: usuarios, grupos, llaves, TOTP, sudo y auditd.",
+    "Red": "Define por dónde pasa el tráfico: VPC, subredes, Security Groups, UFW y HTTPS.",
+    "Aplicación": "Protege los datos y su uso: inicio de sesión, validación, usuario app_10, LUKS y restauración.",
+    "Proveedor": "AWS aporta la seguridad física y la infraestructura; la estudiante configura los recursos y crea los snapshots."
   }
 }
