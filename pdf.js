@@ -6,6 +6,20 @@
 const ANCHO_PDF = 515; // ancho útil de una hoja A4, en puntos
 let libreriaPDF;
 
+const MARINO = '#14213d';
+const AZUL = '#2457d6';
+const GRIS = '#5b6780';
+const LINEA = '#dde3ee';
+const COLOR_ESTADO = { ok: '#17704a', curso: '#9a5b00', mal: '#b01a38', info: '#1d47ad' };
+const ESCUDO = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
+  '<path fill="#7aa2ff" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/>' +
+  '<path fill="none" stroke="#14213d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.5 2.5 4.5-5"/></svg>';
+
+// Color para un valor de estado o de nivel (mismos tonos que en pantalla).
+function colorDeEstado(valor) {
+  return COLOR_ESTADO[TONOS[valor] || TONOS['Impacto ' + valor]];
+}
+
 function cargarScript(ruta) {
   return new Promise((ok, error) => {
     const script = crear('script', null, { src: ruta });
@@ -39,7 +53,7 @@ function enLinea(nodo) {
   return [...nodo.childNodes].map(hijo => {
     if (hijo.nodeType === Node.TEXT_NODE) return { text: texto(hijo) };
     if (hijo.tagName === 'STRONG') return { text: texto(hijo), bold: true };
-    if (hijo.tagName === 'A') return { text: texto(hijo), link: hijo.href, color: '#1a4fa0', decoration: 'underline' };
+    if (hijo.tagName === 'A') return { text: texto(hijo), link: hijo.href, color: AZUL, decoration: 'underline' };
     return { text: texto(hijo) };
   });
 }
@@ -63,21 +77,71 @@ function tablaPDF(elemento) {
   const tamano = elemento.classList.contains('chica') ? 7.5 : 8.5;
   const filas = [...elemento.querySelectorAll('tr')];
   const textos = filas.map(f => [...f.children].map(c => texto(c)));
+  const celda = (c, fila, columna) => {
+    if (fila === 0) return { text: texto(c), bold: true, color: '#fff', fillColor: MARINO };
+    const base = { text: enLinea(c), fillColor: fila % 2 ? undefined : '#f4f6fb' };
+    const color = /^(Estado|Nivel)/.test(textos[0][columna]) && colorDeEstado(textos[fila][columna]);
+    if (color) Object.assign(base, { color, bold: true });
+    if (c.classList.contains('codigo')) Object.assign(base, { color: AZUL, bold: true });
+    return base;
+  };
   return {
     fontSize: tamano,
-    margin: [0, 3, 0, 6],
+    margin: [0, 2, 0, 5],
     table: {
       headerRows: 1,
       dontBreakRows: true,
       widths: anchosColumnas(textos, tamano),
-      body: filas.map((f, i) => [...f.children].map(c =>
-        i === 0 ? { text: texto(c), bold: true, fillColor: '#e9ecf3' } : { text: enLinea(c) }))
+      body: filas.map((f, i) => [...f.children].map((c, j) => celda(c, i, j)))
     },
     layout: {
-      hLineWidth: () => 0.5, vLineWidth: () => 0.5,
-      hLineColor: () => '#c8cedb', vLineColor: () => '#c8cedb',
-      paddingLeft: () => 4, paddingRight: () => 4
+      hLineWidth: () => 0.5, vLineWidth: () => 0,
+      hLineColor: () => LINEA,
+      paddingLeft: () => 4, paddingRight: () => 4,
+      paddingTop: () => 2.2, paddingBottom: () => 2.2
     }
+  };
+}
+
+// Recuadro con una barra a la izquierda, para subtítulos y comandos.
+function recuadro(contenido, fondo, barra, ancho) {
+  return {
+    table: { widths: ['*'], body: [[{ ...contenido, fillColor: fondo }]] },
+    layout: {
+      hLineWidth: () => 0, vLineWidth: i => i === 0 ? ancho : 0, vLineColor: () => barra,
+      paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 4, paddingBottom: () => 4
+    }
+  };
+}
+
+// Portada: el título va sobre la franja azul oscuro que dibuja "background".
+function portadaPDF(portada) {
+  const filas = [...portada.querySelectorAll('p')].map(parrafo => {
+    const [etiqueta, ...valor] = parrafo.childNodes;
+    return [
+      { text: texto(etiqueta).replace(/:\s*$/, ''), color: GRIS },
+      { text: enLinea({ childNodes: valor }), bold: true }
+    ];
+  });
+  return {
+    stack: [
+      {
+        absolutePosition: { x: 40, y: 66 },
+        stack: [
+          { svg: ESCUDO, width: 56, margin: [0, 0, 0, 22] },
+          { text: texto(portada.querySelector('h1')), color: '#fff', fontSize: 28, bold: true, lineHeight: 1.1 }
+        ]
+      },
+      {
+        margin: [0, 288, 0, 26], fontSize: 10.5,
+        table: { widths: [120, '*'], body: filas },
+        layout: {
+          hLineWidth: i => i === 0 || i === filas.length ? 0 : 0.5, vLineWidth: () => 0, hLineColor: () => LINEA,
+          paddingLeft: () => 0, paddingTop: () => 5, paddingBottom: () => 5
+        }
+      },
+      { toc: { title: { text: 'Índice', style: 'h3' }, numberStyle: { bold: true, color: AZUL } }, fontSize: 10.5 }
+    ]
   };
 }
 
@@ -86,7 +150,7 @@ function cronogramaPDF() {
   if (!c) return { text: 'Sin registros.' };
   const etiqueta = 80;
   const pista = ANCHO_PDF - etiqueta - 4;
-  const colores = { hecha: '#2f7d4f', curso: '#d58a17', '': '#b7bfd1' };
+  const colores = { hecha: '#1f8a5b', curso: '#d58a17', '': '#b7bfd1' };
   const escala = {
     columns: [{ width: etiqueta, text: 'Tarea', bold: true },
       ...c.marcas.map((m, i) => ({ width: pista * ((c.marcas[i + 1]?.posicion ?? 1) - m.posicion), text: m.texto }))],
@@ -98,7 +162,7 @@ function cronogramaPDF() {
       columns: [
         { width: etiqueta, text: f.texto, fontSize: 7.5 },
         { width: pista, canvas: [
-          { type: 'rect', x: 0, y: 0, w: pista, h: 8, color: '#f1f2f6' },
+          { type: 'rect', x: 0, y: 0, w: pista, h: 8, color: '#eef1f8' },
           { type: 'rect', x: pista * f.inicio, y: 0, w: pista * f.ancho, h: 8, color: colores[f.clase] }
         ] }
       ],
@@ -109,27 +173,45 @@ function cronogramaPDF() {
 
 function bloquePDF(nodo) {
   const hijos = () => [...nodo.children].map(bloquePDF).filter(Boolean);
+  if (nodo.classList.contains('portada')) return portadaPDF(nodo);
   if (nodo.classList.contains('cronograma')) return cronogramaPDF();
   switch (nodo.tagName) {
-    case 'H1': return { text: texto(nodo), style: 'h1' };
-    case 'H2': return { text: texto(nodo), style: 'h2', pageBreak: 'before' };
+    case 'H2': {
+      const [, numero, nombre] = /^(\d+\.)\s*(.*)$/.exec(texto(nodo)) || [null, '', texto(nodo)];
+      return {
+        pageBreak: 'before',
+        stack: [
+          { text: [{ text: numero + ' ', color: AZUL }, { text: nombre }], style: 'h2', tocItem: true, tocMargin: [0, 3, 0, 3] },
+          { canvas: [{ type: 'rect', x: 0, y: 0, w: 48, h: 3.5, color: AZUL }], margin: [0, 0, 0, 12] }
+        ]
+      };
+    }
     case 'H3': return { text: texto(nodo), style: 'h3', headlineLevel: 3 };
-    case 'H4': return { text: texto(nodo), style: 'h4', headlineLevel: 4 };
-    case 'P':
-    case 'STRONG':
-    case 'SMALL': return {
-      text: enLinea(nodo), margin: [0, 1.5, 0, 1.5],
-      bold: nodo.tagName === 'STRONG', fontSize: nodo.tagName === 'SMALL' ? 8 : undefined
-    };
-    case 'UL': return { ul: [...nodo.children].map(li => texto(li)), margin: [0, 2, 0, 2] };
-    case 'OL': return { ol: [...nodo.children].map(li => texto(li)), margin: [0, 2, 0, 2] };
+    case 'H4': return { ...recuadro({ text: texto(nodo), style: 'h4' }, '#e8eefc', AZUL, 3), headlineLevel: 4, margin: [0, 9, 0, 4] };
+    case 'P': {
+      const partes = enLinea(nodo);
+      if (partes[0]?.text === 'Estado: ' && colorDeEstado(partes[1]?.text)) {
+        Object.assign(partes[1], { color: colorDeEstado(partes[1].text), bold: true });
+      }
+      return { text: partes, margin: [0, 1.5, 0, 1.5] };
+    }
+    case 'STRONG': return { text: enLinea(nodo), bold: true, color: MARINO, margin: [0, 1.5, 0, 1.5] };
+    case 'SMALL': return { text: enLinea(nodo), fontSize: 8, color: GRIS, margin: [0, 1.5, 0, 1.5] };
+    case 'UL': return { ul: [...nodo.children].map(li => texto(li)), markerColor: AZUL, margin: [0, 2, 0, 4] };
     case 'PRE': return {
-      table: { widths: ['*'], body: [[{ text: partirLargos(texto(nodo)), fillColor: '#f4f5f7', preserveLeadingSpaces: true }]] },
-      layout: 'noBorders', fontSize: 8.5, margin: [0, 2, 0, 2]
+      ...recuadro({ text: partirLargos(texto(nodo)), preserveLeadingSpaces: true }, '#f3f5fa', '#9aaad0', 2),
+      fontSize: 8.3, margin: [0, 3, 0, 4]
     };
     case 'TABLE': return tablaPDF(nodo);
-    case 'FIGURE': return { unbreakable: true, stack: hijos(), margin: [0, 6, 0, 6] };
-    case 'IMG': return { image: nodo.getAttribute('src'), fit: [ANCHO_PDF, 290], margin: [0, 0, 0, 4] };
+    case 'FIGURE': return { unbreakable: true, stack: hijos(), margin: [0, 8, 0, 6] };
+    case 'IMG': return {
+      table: { widths: ['*'], body: [[{ image: nodo.getAttribute('src'), fit: [ANCHO_PDF - 16, 282], alignment: 'center' }]] },
+      layout: {
+        hLineWidth: () => 0.7, vLineWidth: () => 0.7, hLineColor: () => LINEA, vLineColor: () => LINEA,
+        paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 6, paddingBottom: () => 6
+      },
+      margin: [0, 0, 0, 5]
+    };
     default: return { stack: hijos() };
   }
 }
@@ -138,19 +220,35 @@ function definicionPDF(hoja, titulo) {
   return {
     info: { title: titulo, author: datos.proyecto.estudiante || '' },
     pageSize: 'A4',
-    pageMargins: [40, 42, 40, 48],
+    pageMargins: [40, 50, 40, 48],
     content: [...hoja.children].map(bloquePDF),
-    footer: (pagina, total) => ({ text: `${pagina} / ${total}`, alignment: 'center', fontSize: 8, margin: [0, 18, 0, 0] }),
+    // Franja de color de la portada.
+    background: (pagina, tamano) => pagina === 1 ? {
+      canvas: [
+        { type: 'rect', x: 0, y: 0, w: tamano.width, h: 300, color: MARINO },
+        { type: 'rect', x: 0, y: 300, w: tamano.width, h: 6, color: AZUL }
+      ]
+    } : null,
+    header: pagina => pagina === 1 ? null : {
+      columns: [
+        { text: datos.proyecto.nombre },
+        { text: datos.proyecto.estudiante || '', alignment: 'right' }
+      ],
+      fontSize: 7.5, color: GRIS, margin: [40, 22, 40, 0]
+    },
+    footer: (pagina, total) => ({ text: `${pagina} / ${total}`, alignment: 'right', fontSize: 8, color: GRIS, margin: [40, 18, 40, 0] }),
     // Evita que un subtítulo quede solo al final de una página.
-    pageBreakBefore: (nodo, consulta) => Boolean(nodo.headlineLevel) &&
-      (nodo.startPosition.verticalRatio > 0.9 || consulta.getFollowingNodesOnPage().length === 0),
+    pageBreakBefore: (nodo, consulta) => {
+      if (nodo.headlineLevel === 4) return nodo.startPosition.verticalRatio > 0.84;
+      return nodo.headlineLevel === 3 &&
+        (nodo.startPosition.verticalRatio > 0.9 || consulta.getFollowingNodesOnPage().length === 0);
+    },
     // Sin ligaduras: si no, al copiar o buscar en el PDF "fi" aparece solo como "f".
     defaultStyle: { fontSize: 9.5, color: '#1d2330', fontFeatures: { liga: false } },
     styles: {
-      h1: { fontSize: 20, bold: true, margin: [0, 0, 0, 18] },
-      h2: { fontSize: 14, bold: true, margin: [0, 0, 0, 8] },
-      h3: { fontSize: 11.5, bold: true, margin: [0, 12, 0, 4] },
-      h4: { fontSize: 10, bold: true, margin: [0, 9, 0, 2] }
+      h2: { fontSize: 19, bold: true, color: MARINO, margin: [0, 0, 0, 5] },
+      h3: { fontSize: 12, bold: true, color: AZUL, margin: [0, 10, 0, 4] },
+      h4: { fontSize: 10, bold: true, color: MARINO }
     }
   };
 }

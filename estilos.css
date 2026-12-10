@@ -162,18 +162,22 @@ section > p { margin-bottom: 0; }
 .documento { background: #fff; max-width: 210mm; margin: 16px auto 0; padding: 15mm; font-size: 10pt; line-height: 1.35; color: #1d2330; box-shadow: var(--sombra); overflow-wrap: break-word; }
 .documento a, .documento pre { overflow-wrap: anywhere; }
 .documento td.codigo { white-space: nowrap; }
-.documento h1 { font-size: 20pt; margin: 0 0 8mm; }
-.documento h2 { margin: 0 0 4mm; letter-spacing: 0; font-size: 14pt; border-bottom: 2px solid #1f2a44; padding-bottom: 2mm; }
-.documento h3 { font-size: 11.5pt; margin: 6mm 0 2mm; }
-.documento h4 { font-size: 10.5pt; margin: 5mm 0 1mm; }
+.documento .portada h1 { margin: -15mm -15mm 7mm; padding: 24mm 15mm 16mm; background: var(--tinta); color: #fff; border-bottom: 2.5mm solid var(--accion); font-size: 24pt; line-height: 1.15; }
+.documento .portada h3 { margin-top: 9mm; }
+.documento h2 { margin: 0 0 5mm; font-size: 17pt; letter-spacing: 0; color: var(--tinta); }
+.documento h2::after { content: ""; display: block; width: 17mm; height: 1.3mm; margin-top: 2mm; background: var(--accion); }
+.documento h3 { font-size: 11.5pt; margin: 6mm 0 2mm; color: var(--accion); }
+.documento h4 { font-size: 10.5pt; margin: 5mm 0 2mm; padding: 1.5mm 3mm; background: #e8eefc; border-left: 1mm solid var(--accion); }
 .documento p { margin: 1.5mm 0; }
 .documento section { margin-top: 10mm; }
-.documento th, .documento td { border: 1px solid #c8cedb; padding: 1.2mm 1.6mm; }
-.documento th { background: #e9ecf3; }
+.documento th, .documento td { border: 0; border-bottom: 1px solid var(--linea); padding: 1.4mm 1.6mm; }
+.documento th { background: var(--tinta); color: #fff; }
+.documento tbody tr:nth-child(even) td { background: #f4f6fb; }
+.documento td.codigo { color: var(--accion); font-weight: 700; }
 .documento table.chica { font-size: 8pt; }
-.documento pre { background: #f4f5f7; padding: 2mm; white-space: pre-wrap; font-size: 8.5pt; }
-.documento figure { margin: 3mm 0; }
-.documento figure img { display: block; max-width: 100%; max-height: 105mm; margin-bottom: 2mm; border: 1px solid #e3e6ee; }
+.documento pre { background: #f3f5fa; border-left: .7mm solid #9aaad0; padding: 2mm 3mm; white-space: pre-wrap; font-size: 8.5pt; }
+.documento figure { margin: 4mm 0; border: 0; padding: 0; }
+.documento figure img { display: block; max-width: 100%; max-height: 105mm; margin: 0 auto 2mm; border: 1px solid var(--linea); padding: 2mm; }
 .cronograma { font-size: 8pt; }
 .cronograma .fila { display: grid; grid-template-columns: 32mm 1fr; align-items: center; border-bottom: 1px solid #e3e6ee; min-height: 5.5mm; }
 .cronograma .pista { position: relative; height: 3.5mm; }
@@ -189,6 +193,7 @@ section > p { margin-bottom: 0; }
   body { background: #fff; }
   main { max-width: none; padding: 0; }
   .documento { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .documento .portada h1 { margin: 0 0 7mm; padding: 14mm 8mm; }
   .documento section { break-before: page; margin-top: 0; }
   .documento h2, .documento h3, .documento h4 { break-after: avoid; }
   .documento tr, .documento figure, .cronograma { break-inside: avoid; }
