@@ -18,5 +18,7 @@ th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #e3e6e
 td button { margin-right: .25rem; }
 form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; background: #fff; padding: 1rem; border-radius: 8px; margin-top: 1rem; }
 form label { display: grid; gap: .25rem; font-size: .9rem; }
-input, select { font: inherit; padding: .4rem; border: 1px solid #98a2b8; border-radius: 6px; width: 100%; }
+input, select, textarea { font: inherit; padding: .4rem; border: 1px solid #98a2b8; border-radius: 6px; width: 100%; }
 form .botones { grid-column: 1 / -1; display: flex; gap: .5rem; }
+form label.ancho { grid-column: 1 / -1; }
+textarea { resize: vertical; }

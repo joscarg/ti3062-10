@@ -6,6 +6,19 @@ const ROLES = ['Administración', 'Desarrollo', 'Auditoría'];
 const COLECCIONES = ['hitos', 'tareas', 'requerimientos', 'alternativas', 'controles',
   'bitacora', 'pruebas', 'hallazgos', 'riesgos'];
 
+const TIPOS_REQ = ['Funcional', 'Seguridad', 'Disponibilidad', 'Rendimiento'];
+
+// En las listas, cada línea del cuadro de texto es un elemento.
+const CAMPOS_PROBLEMATICA = [
+  { id: 'contexto', texto: 'Contexto', tipo: 'textarea' },
+  { id: 'actores', texto: 'Actores (uno por línea)', tipo: 'textarea', lista: true },
+  { id: 'procesosAfectados', texto: 'Procesos afectados (uno por línea)', tipo: 'textarea', lista: true },
+  { id: 'necesidadesCriticas', texto: 'Necesidades críticas (una por línea)', tipo: 'textarea', lista: true },
+  { id: 'caracteristicasClave', texto: 'Características clave (una por línea)', tipo: 'textarea', lista: true },
+  { id: 'dependencias', texto: 'Dependencias (una por línea)', tipo: 'textarea', lista: true },
+  { id: 'limitaciones', texto: 'Limitaciones (una por línea)', tipo: 'textarea', lista: true }
+];
+
 // Cada módulo con tabla y formulario se describe aquí.
 const MODULOS = {
   hitos: {
@@ -14,6 +27,14 @@ const MODULOS = {
       { id: 'id', texto: 'ID', requerido: true },
       { id: 'nombre', texto: 'Nombre', requerido: true },
       { id: 'fecha', texto: 'Fecha', tipo: 'date', requerido: true }
+    ]
+  },
+  requerimientos: {
+    titulo: 'Requerimientos',
+    campos: [
+      { id: 'id', texto: 'ID (RF-XX o RNF-XX)', corto: 'ID', requerido: true },
+      { id: 'tipo', texto: 'Tipo', opciones: () => TIPOS_REQ, requerido: true },
+      { id: 'descripcion', texto: 'Descripción', tipo: 'textarea', requerido: true }
     ]
   },
   tareas: {
@@ -107,6 +128,7 @@ function dibujar() {
   main.replaceChildren();
   if (vistaActual === 'panel') dibujarPanel(main);
   else if (vistaActual === 'proyecto') dibujarProyecto(main);
+  else if (vistaActual === 'problematica') dibujarProblematica(main);
   else dibujarModulo(main, vistaActual);
 }
 
@@ -139,6 +161,9 @@ function crearFormulario(campos, valores, alGuardar) {
     if (campo.opciones) {
       control = crear('select');
       for (const op of ['', ...campo.opciones()]) control.append(crear('option', op, { value: op }));
+    } else if (campo.tipo === 'textarea') {
+      control = crear('textarea', null, { rows: campo.lista ? 5 : 3 });
+      etiqueta.className = 'ancho';
     } else {
       control = crear('input', null, { type: campo.tipo || 'text' });
     }
@@ -177,6 +202,10 @@ function revisar(nombre, nuevo, original) {
   if (datos[nombre].some(x => x !== original && x.id === nuevo.id)) return `El ID ${nuevo.id} ya existe.`;
   const enUso = original && original.id !== nuevo.id && usos(nombre, original.id);
   if (enUso) return `No se puede cambiar el ID: lo usa ${enUso}.`;
+  if (nombre === 'requerimientos') {
+    const patron = nuevo.tipo === 'Funcional' ? /^RF-\d{2}$/ : /^RNF-\d{2}$/;
+    if (!patron.test(nuevo.id)) return 'Usa RF-XX para los funcionales y RNF-XX para los no funcionales.';
+  }
   if (nombre === 'tareas') {
     if (nuevo.termino < nuevo.inicio) return 'El término no puede ser anterior al inicio.';
     const malas = dependencias(nuevo).filter(d => d === nuevo.id || !datos.tareas.some(t => t.id === d));
@@ -186,6 +215,7 @@ function revisar(nombre, nuevo, original) {
 }
 
 function usos(nombre, id) {
+  if (nombre !== 'hitos' && nombre !== 'tareas') return '';
   const tarea = datos.tareas.find(t => nombre === 'hitos' ? t.hito === id : dependencias(t).includes(id));
   return tarea ? 'la tarea ' + tarea.id : '';
 }
@@ -194,7 +224,7 @@ function dibujarModulo(main, nombre) {
   const { titulo, campos } = MODULOS[nombre];
   const tabla = crear('table');
   const cabecera = crear('tr');
-  campos.forEach(c => cabecera.append(crear('th', c.id === 'responsable' ? 'Responsable'
+  campos.forEach(c => cabecera.append(crear('th', c.corto ? c.corto : c.id === 'responsable' ? 'Responsable'
     : c.id === 'dependencia' ? 'Depende de' : c.texto)));
   cabecera.append(crear('th', 'Acciones'));
   tabla.append(cabecera);
@@ -246,6 +276,22 @@ function dibujarProyecto(main) {
     crearFormulario(CAMPOS_PROYECTO, datos.proyecto, nuevo => {
       Object.assign(datos.proyecto, nuevo);
       guardarYAvisar('Datos del proyecto guardados.');
+    }));
+}
+
+function dibujarProblematica(main) {
+  const actual = datos.problematica || {};
+  const valores = {};
+  for (const c of CAMPOS_PROBLEMATICA) {
+    valores[c.id] = c.lista ? (actual[c.id] || []).join('\n') : actual[c.id];
+  }
+  main.append(crear('h2', 'Problemática'),
+    crearFormulario(CAMPOS_PROBLEMATICA, valores, nuevo => {
+      for (const c of CAMPOS_PROBLEMATICA) {
+        if (c.lista) nuevo[c.id] = nuevo[c.id].split('\n').map(x => x.trim()).filter(Boolean);
+      }
+      datos.problematica = nuevo;
+      guardarYAvisar('Problemática guardada.');
     }));
 }
 

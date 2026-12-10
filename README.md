@@ -16,4 +16,4 @@ Para probarlo en tu computador: `python3 -m http.server 8000` y abre http://loca
 
 ## Estado
 
-Etapa 1: panel, tareas, hitos, datos del proyecto y exportación/importación.
+Etapa 2: panel, tareas, hitos, datos del proyecto, problemática, requerimientos y exportación/importación.
