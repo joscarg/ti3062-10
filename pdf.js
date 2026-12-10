@@ -144,7 +144,8 @@ function definicionPDF(hoja, titulo) {
     // Evita que un subtítulo quede solo al final de una página.
     pageBreakBefore: (nodo, consulta) => Boolean(nodo.headlineLevel) &&
       (nodo.startPosition.verticalRatio > 0.9 || consulta.getFollowingNodesOnPage().length === 0),
-    defaultStyle: { fontSize: 9.5, color: '#1d2330' },
+    // Sin ligaduras: si no, al copiar o buscar en el PDF "fi" aparece solo como "f".
+    defaultStyle: { fontSize: 9.5, color: '#1d2330', fontFeatures: { liga: false } },
     styles: {
       h1: { fontSize: 20, bold: true, margin: [0, 0, 0, 18] },
       h2: { fontSize: 14, bold: true, margin: [0, 0, 0, 8] },
