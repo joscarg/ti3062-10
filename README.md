@@ -2,7 +2,7 @@
 
 Sistema web de gestión y planificación del Proyecto Integrador TI3062: registro de incidentes de seguridad.
 
-- **Autor:** (escribe tu nombre)
+- **Autor:** (Jordana)
 - **URL publicada:** https://ti3062-10.pages.dev
 
 ## Uso
