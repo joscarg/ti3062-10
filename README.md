@@ -10,8 +10,9 @@ Sistema web de gestión y planificación del Proyecto Integrador TI3062: registr
 1. Abre la URL publicada. La primera vez se carga `data/proyecto-10.json`.
 2. Los cambios se guardan en el navegador (IndexedDB).
 3. Usa **Exportar JSON** para respaldar y reemplaza `data/proyecto-10.json` en el repositorio.
-4. Usa **Importar JSON** para restaurar el proyecto.
+4. Usa **Importar JSON** para restaurar el proyecto (reemplaza el que está abierto).
 5. En **Documento**, usa **Generar PDF**: el archivo se descarga directamente.
+6. Para reutilizar el sistema, en **Proyecto** usa **Nuevo proyecto**. Cada proyecto se guarda por separado en el navegador y se puede exportar, importar y generar su propio PDF.
 
 El PDF se crea en el navegador con la librería [pdfmake](https://github.com/bpampuch/pdfmake) (licencia MIT, carpeta `lib/`).
 

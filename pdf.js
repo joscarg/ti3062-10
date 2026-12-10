@@ -261,7 +261,9 @@ async function generarPDF(boton) {
     // Se vuelve a armar para que use los datos y la fecha de este momento.
     const hoja = armarDocumento();
     document.querySelector('.documento')?.replaceWith(hoja);
-    const nombre = `Informe TI3062-${datos.proyecto.numeroLista} ${datos.proyecto.estudiante || ''}`
+    // Los proyectos adicionales agregan su nombre para no confundir los archivos.
+    const otro = claveActiva === PRINCIPAL ? '' : ' ' + datos.proyecto.nombre;
+    const nombre = `Informe TI3062-${datos.proyecto.numeroLista} ${datos.proyecto.estudiante || ''}${otro}`
       .replace(/[\\/:*?"<>|]/g, '').trim();
     await pdfMake.createPdf(definicionPDF(hoja, nombre)).download(nombre + '.pdf');
     avisar('PDF descargado. Búscalo en tu carpeta Descargas.', 'ok');

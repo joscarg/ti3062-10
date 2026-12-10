@@ -177,6 +177,9 @@ const CAMPOS_PROYECTO = [
 let datos;
 const abiertas = new Set(); // pruebas desplegadas, para que no se cierren al guardar
 let vistaActual = 'panel';
+// Cada proyecto se guarda en el navegador con su propia clave. 'actual' es el del repositorio.
+const PRINCIPAL = 'actual';
+let claveActiva = PRINCIPAL;
 
 // ---------- Persistencia (IndexedDB) ----------
 function abrirBD() {
@@ -188,23 +191,151 @@ function abrirBD() {
   });
 }
 
-async function leerGuardado() {
+async function leerGuardado(clave = claveActiva) {
   const bd = await abrirBD();
   return new Promise((ok, error) => {
-    const pedido = bd.transaction('proyecto').objectStore('proyecto').get('actual');
+    const pedido = bd.transaction('proyecto').objectStore('proyecto').get(clave);
     pedido.onsuccess = () => ok(pedido.result);
     pedido.onerror = () => error(pedido.error);
   });
 }
 
-async function guardar() {
+async function escribir(clave, valor) {
   const bd = await abrirBD();
   return new Promise((ok, error) => {
     const tx = bd.transaction('proyecto', 'readwrite');
-    tx.objectStore('proyecto').put(datos, 'actual');
+    tx.objectStore('proyecto').put(valor, clave);
     tx.oncomplete = () => ok();
     tx.onerror = () => error(tx.error);
   });
+}
+
+async function quitar(clave) {
+  const bd = await abrirBD();
+  return new Promise((ok, error) => {
+    const tx = bd.transaction('proyecto', 'readwrite');
+    tx.objectStore('proyecto').delete(clave);
+    tx.oncomplete = () => ok();
+    tx.onerror = () => error(tx.error);
+  });
+}
+
+function guardar() {
+  return escribir(claveActiva, datos);
+}
+
+async function listarProyectos() {
+  const bd = await abrirBD();
+  return new Promise((ok, error) => {
+    const encontrados = [];
+    const pedido = bd.transaction('proyecto').objectStore('proyecto').openCursor();
+    pedido.onsuccess = () => {
+      const cursor = pedido.result;
+      if (!cursor) return ok(encontrados);
+      if (cursor.key !== 'activo') encontrados.push({ clave: cursor.key, proyecto: cursor.value.proyecto || {} });
+      cursor.continue();
+    };
+    pedido.onerror = () => error(pedido.error);
+  });
+}
+
+// ---------- Varios proyectos ----------
+function proyectoEnBlanco() {
+  const nuevo = {
+    proyecto: {
+      nombre: 'Nuevo proyecto', numeroLista: datos.proyecto.numeroLista || '',
+      estudiante: datos.proyecto.estudiante || '', urlSistema: '', urlRepositorio: ''
+    }
+  };
+  for (const c of COLECCIONES) nuevo[c] = [];
+  return nuevo;
+}
+
+async function abrirProyecto(clave, contenido) {
+  datos = contenido;
+  claveActiva = clave;
+  abiertas.clear();
+  await escribir('activo', clave);
+}
+
+// Muestra la espera y bloquea los botones para no cambiar dos veces a la vez.
+function empezarCambio(mensaje) {
+  avisar(mensaje, 'espera');
+  document.querySelectorAll('main button, #proyectos').forEach(b => { b.disabled = true; });
+}
+
+function terminarCambio() {
+  document.getElementById('proyectos').disabled = false;
+  dibujar();
+  window.scrollTo(0, 0);
+}
+
+async function nuevoProyecto() {
+  empezarCambio('Creando el proyecto…');
+  try {
+    await guardar(); // el proyecto abierto queda guardado antes de cambiar
+    await abrirProyecto('p-' + Date.now(), proyectoEnBlanco());
+    await guardar();
+    terminarCambio();
+    avisar('Proyecto nuevo creado. Completa sus datos y guarda.', 'ok');
+  } catch (e) {
+    terminarCambio();
+    avisar('No se pudo crear el proyecto en el navegador.');
+  }
+}
+
+async function cambiarProyecto(clave) {
+  empezarCambio('Abriendo el proyecto…');
+  try {
+    await guardar();
+    await abrirProyecto(clave, validar(await leerGuardado(clave)));
+    terminarCambio();
+    avisar(`Abriste el proyecto "${datos.proyecto.nombre}".`, 'ok');
+  } catch (e) {
+    terminarCambio();
+    avisar('No se pudo abrir el proyecto: ' + e.message);
+  }
+}
+
+async function eliminarProyecto(clave, nombre) {
+  if (!confirm(`¿Eliminar el proyecto "${nombre}" de este navegador? No se puede deshacer.`)) return;
+  try {
+    await quitar(clave);
+    dibujar();
+    avisar('Proyecto eliminado.', 'ok');
+  } catch (e) {
+    avisar('No se pudo eliminar el proyecto.');
+  }
+}
+
+// Tarjeta de cada proyecto guardado.
+async function llenarProyectos(contenedor) {
+  const guardados = await listarProyectos().catch(() => []);
+  const otros = guardados.filter(g => g.clave !== claveActiva);
+  const todos = [...otros, { clave: claveActiva, proyecto: datos.proyecto }]
+    .sort((a, b) => (a.clave === PRINCIPAL ? -1 : b.clave === PRINCIPAL ? 1 : a.clave.localeCompare(b.clave)));
+  contenedor.replaceChildren();
+  for (const { clave, proyecto } of todos) {
+    const fila = crear('li', null, clave === claveActiva ? { class: 'abierto' } : {});
+    const texto = crear('div');
+    texto.append(crear('strong', proyecto.nombre || 'Sin nombre'),
+      crear('small', `Número de lista: ${proyecto.numeroLista || '—'}. Estudiante: ${proyecto.estudiante || '—'}.`));
+    const botones = crear('div', null, { class: 'opciones' });
+    if (clave === claveActiva) botones.append(crear('span', 'Abierto', { class: 'estado ok' }));
+    else {
+      const abrir = crear('button', 'Abrir', { type: 'button' });
+      abrir.onclick = () => cambiarProyecto(clave);
+      botones.append(abrir);
+      // El proyecto del repositorio no se puede eliminar desde aquí.
+      if (clave !== PRINCIPAL) {
+        const borrar = crear('button', 'Eliminar', { type: 'button', class: 'peligro' });
+        borrar.onclick = () => eliminarProyecto(clave, proyecto.nombre);
+        botones.append(borrar);
+      }
+    }
+    fila.append(texto, botones);
+    contenedor.append(fila);
+  }
 }
 
 function validar(obj) {
@@ -511,7 +642,12 @@ function encabezadoSeccion(titulo, boton) {
 }
 
 function dibujarProyecto(main) {
-  main.append(crear('h2', 'Datos del proyecto'),
+  const nuevo = crear('button', 'Nuevo proyecto', { type: 'button', class: 'principal' });
+  nuevo.onclick = nuevoProyecto;
+  const proyectos = crear('ul', null, { class: 'proyectos' });
+  llenarProyectos(proyectos);
+  main.append(encabezadoSeccion('Mis proyectos', nuevo), proyectos,
+    crear('h2', 'Datos del proyecto abierto'),
     crearFormulario(CAMPOS_PROYECTO, datos.proyecto, nuevo => {
       Object.assign(datos.proyecto, nuevo);
       guardarYAvisar('Datos del proyecto guardados.');
@@ -928,7 +1064,11 @@ function dibujarCierre(main) {
 // ---------- Exportar / importar ----------
 function exportar() {
   const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
-  const enlace = crear('a', null, { href: URL.createObjectURL(blob), download: 'proyecto-10.json' });
+  // El proyecto del repositorio se llama proyecto-NN.json; los demás usan su nombre.
+  const sufijo = claveActiva === PRINCIPAL ? datos.proyecto.numeroLista
+    : String(datos.proyecto.nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const enlace = crear('a', null, { href: URL.createObjectURL(blob), download: `proyecto-${sufijo || 'nuevo'}.json` });
   enlace.click();
   setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
 }
@@ -938,7 +1078,7 @@ async function importar(evento) {
   if (!archivo) return;
   try {
     const nuevo = validar(JSON.parse(await archivo.text()));
-    if (confirm('Se reemplazarán los datos actuales. ¿Continuar?')) {
+    if (confirm(`Se reemplazarán los datos del proyecto "${datos.proyecto.nombre}". ¿Continuar?`)) {
       datos = nuevo;
       await guardarYAvisar('Proyecto importado.');
     }
@@ -951,7 +1091,12 @@ async function importar(evento) {
 // ---------- Inicio ----------
 async function iniciar() {
   try {
+    claveActiva = (await leerGuardado('activo').catch(() => undefined)) || PRINCIPAL;
     datos = await leerGuardado().catch(() => undefined);
+    if (!datos) {
+      claveActiva = PRINCIPAL;
+      datos = await leerGuardado().catch(() => undefined);
+    }
     if (!datos) {
       const respuesta = await fetch(ARCHIVO);
       if (!respuesta.ok) throw new Error('no se encontró ' + ARCHIVO);
@@ -965,6 +1110,12 @@ async function iniciar() {
     b.onclick = () => { vistaActual = b.dataset.vista; avisar(''); dibujar(); window.scrollTo(0, 0); };
   });
   document.getElementById('exportar').onclick = exportar;
+  document.getElementById('proyectos').onclick = () => {
+    vistaActual = 'proyecto';
+    avisar('');
+    dibujar();
+    window.scrollTo(0, 0);
+  };
   document.getElementById('importar').onchange = importar;
   dibujar();
 }
