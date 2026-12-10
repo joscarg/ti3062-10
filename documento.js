@@ -1,7 +1,7 @@
 'use strict';
 
 // Arma el documento técnico únicamente con los datos registrados en el sistema.
-// El PDF lo genera el navegador desde esta vista (botón "Generar PDF").
+// La vista previa de aquí es la misma que pdf.js convierte en PDF.
 
 const SECCIONES_DOCUMENTO = ['Planificación', 'Problemática y requerimientos', 'Análisis cloud y multicloud',
   'Controles NIST SP 800-53 Rev. 5', 'Implementación', 'Validación', 'Evaluación final'];
@@ -29,7 +29,8 @@ function tabla(titulos, filas, clase) {
   for (const celdas of filas) {
     const fila = crear('tr');
     for (const [i, valor] of celdas.entries()) {
-      const celda = crear('td', null, i === 0 && titulos[0] === 'ID' ? { class: 'codigo' } : {});
+      const esCodigo = i === 0 && (titulos[0] === 'ID' || /^[A-Z]{2}-\d+(\(\d+\))?$/.test(valor));
+      const celda = crear('td', null, esCodigo ? { class: 'codigo' } : {});
       celda.append(valor instanceof Node ? valor : String(valor || '—'));
       fila.append(celda);
     }
@@ -76,33 +77,47 @@ function registrosBitacora(destino, categoria, contador) {
   }
 }
 
-function cronograma() {
+// Posiciones del cronograma (de 0 a 1), usadas por la vista previa y por el PDF.
+function datosCronograma() {
   const tareas = datos.tareas.filter(t => t.inicio && t.termino);
-  if (!tareas.length) return crear('p', 'Sin registros.');
+  if (!tareas.length) return null;
   const dia = iso => Date.parse(iso + 'T00:00:00Z') / 86400000;
   const desde = Math.min(...tareas.map(t => dia(t.inicio)));
   const total = Math.max(...tareas.map(t => dia(t.termino))) - desde + 1;
   const etiqueta = n => fechaCorta(new Date(n * 86400000).toISOString().slice(0, 10)).slice(0, 5);
+  const salto = Math.ceil(total / 12);
+  const marcas = [];
+  for (let i = 0; i < total; i += salto) marcas.push({ posicion: i / total, texto: etiqueta(desde + i) });
+  const filas = tareas.map(t => ({
+    texto: `${t.id} (${t.estado})`,
+    clase: t.estado === 'Completada' ? 'hecha' : t.estado === 'En curso' ? 'curso' : '',
+    inicio: (dia(t.inicio) - desde) / total,
+    ancho: (dia(t.termino) - dia(t.inicio) + 1) / total
+  }));
+  return { marcas, filas };
+}
 
+function cronograma() {
+  const c = datosCronograma();
+  if (!c) return crear('p', 'Sin registros.');
   const grafico = crear('div', null, { class: 'cronograma' });
   const escala = crear('div', null, { class: 'fila' });
   const dias = crear('div', null, { class: 'pista escala' });
-  const salto = Math.ceil(total / 12);
-  for (let i = 0; i < total; i += salto) {
-    const marca = crear('span', etiqueta(desde + i));
-    marca.style.left = (100 * i / total) + '%';
+  for (const m of c.marcas) {
+    const marca = crear('span', m.texto);
+    marca.style.left = (100 * m.posicion) + '%';
     dias.append(marca);
   }
   escala.append(crear('span', 'Tarea'), dias);
   grafico.append(escala);
-  for (const t of tareas) {
+  for (const f of c.filas) {
     const fila = crear('div', null, { class: 'fila' });
     const pista = crear('div', null, { class: 'pista' });
-    const barra = crear('div', null, { class: 'barra ' + (t.estado === 'Completada' ? 'hecha' : t.estado === 'En curso' ? 'curso' : '') });
-    barra.style.left = (100 * (dia(t.inicio) - desde) / total) + '%';
-    barra.style.width = (100 * (dia(t.termino) - dia(t.inicio) + 1) / total) + '%';
+    const barra = crear('div', null, { class: 'barra ' + f.clase });
+    barra.style.left = (100 * f.inicio) + '%';
+    barra.style.width = (100 * f.ancho) + '%';
     pista.append(barra);
-    fila.append(crear('span', `${t.id} (${t.estado})`), pista);
+    fila.append(crear('span', f.texto), pista);
     grafico.append(fila);
   }
   return grafico;
@@ -233,24 +248,10 @@ function armarDocumento() {
   return hoja;
 }
 
-async function generarPDF(boton) {
-  // Se vuelve a armar para que use los datos y la fecha de este momento.
-  const hoja = armarDocumento();
-  document.querySelector('.documento').replaceWith(hoja);
-  boton.disabled = true;
-  await Promise.all([...hoja.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
-  boton.disabled = false;
-  const anterior = document.title;
-  // El navegador propone este título como nombre del archivo.
-  document.title = `Informe TI3062-${datos.proyecto.numeroLista} ${datos.proyecto.estudiante}`;
-  addEventListener('afterprint', () => { document.title = anterior; }, { once: true });
-  print();
-}
-
 function dibujarDocumento(main) {
   const boton = crear('button', 'Generar PDF', { type: 'button', id: 'generar' });
   boton.onclick = () => generarPDF(boton);
   const barra = crear('div', null, { class: 'no-imprimir' });
-  barra.append(boton, crear('p', 'En la ventana de impresión elige "Guardar como PDF". Abajo ves la vista previa.'));
+  barra.append(boton, crear('p', 'El archivo se descarga directamente. Abajo ves la vista previa.'));
   main.append(barra, armarDocumento());
 }
