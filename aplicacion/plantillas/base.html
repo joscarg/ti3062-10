@@ -6,22 +6,23 @@
   <title>Registro de incidentes de seguridad</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
 </head>
-<body>
-  <header>
-    <strong>Registro de incidentes de seguridad</strong>
-    {% if session.usuario_id %}
+<body class="{{ 'con-sesion' if session.usuario_id else 'sin-sesion' }}">
+  {% if session.usuario_id %}
+  <header class="barra">
+    <a class="marca" href="{{ url_for('incidentes') }}">{% include "escudo.html" %}<span>Registro de incidentes</span></a>
     <nav>
-      <a href="{{ url_for('incidentes') }}">Incidentes</a>
-      <a href="{{ url_for('nuevo') }}">Reportar incidente</a>
-      <form method="post" action="{{ url_for('salir') }}">
-        <input type="hidden" name="token" value="{{ token_formulario() }}">
-        <button>Salir ({{ session.nombre }})</button>
-      </form>
+      <a href="{{ url_for('incidentes') }}" {% if request.endpoint == 'incidentes' %}class="actual" aria-current="page"{% endif %}>Incidentes</a>
+      <a href="{{ url_for('nuevo') }}" {% if request.endpoint == 'nuevo' %}class="actual" aria-current="page"{% endif %}>Reportar incidente</a>
     </nav>
-    {% endif %}
+    <form method="post" action="{{ url_for('salir') }}" class="sesion">
+      <input type="hidden" name="token" value="{{ token_formulario() }}">
+      <span>{{ session.nombre }}</span>
+      <button class="boton secundario">Salir</button>
+    </form>
   </header>
+  {% endif %}
   <main>
-    {% for mensaje in get_flashed_messages() %}<p class="aviso">{{ mensaje }}</p>{% endfor %}
+    {% for mensaje in get_flashed_messages() %}<p class="aviso" role="status">{{ mensaje }}</p>{% endfor %}
     {% block contenido %}{% endblock %}
   </main>
 </body>

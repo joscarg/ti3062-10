@@ -6,6 +6,7 @@
 - `incidentes.service`: servicio sin privilegios; recibe las credenciales desde systemd.
 - `nginx-incidentes.conf`: HTTPS y límites de tamaño, peticiones y conexiones.
 - `instalar.sh`: instala todo desde el computador de administración (`bash aplicacion/instalar.sh`).
+- `actualizar.sh`: copia los cambios de la aplicación a web-10 (`bash aplicacion/actualizar.sh`).
 
 Las contraseñas no están en el repositorio. La de la base de datos se genera al instalar
 y queda en `/etc/incidentes/app.conf` (solo root).

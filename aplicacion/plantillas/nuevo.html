@@ -1,27 +1,44 @@
 {% extends "base.html" %}
 {% block contenido %}
-<h1>Reportar incidente</h1>
-<form method="post" class="ficha">
+<div class="encabezado estrecho">
+  <h1>Reportar incidente</h1>
+</div>
+<form method="post" class="formulario">
   <input type="hidden" name="token" value="{{ token_formulario() }}">
-  <label>Título <input name="titulo" required maxlength="120" value="{{ datos.titulo }}"></label>
-  <label>Descripción <textarea name="descripcion" required maxlength="2000" rows="5">{{ datos.descripcion }}</textarea></label>
-  <label>Activo afectado
-    <select name="activo_id" required>
-      <option value="">Elige…</option>
-      {% for a in activos %}<option value="{{ a.id }}" {% if datos.activo_id == a.id|string %}selected{% endif %}>{{ a.nombre }}</option>{% endfor %}
-    </select>
+  <label>Título
+    <input name="titulo" required maxlength="120" value="{{ datos.titulo }}" placeholder="Qué ocurrió, en una frase">
   </label>
-  <label>Severidad
-    <select name="severidad" required>
-      <option value="">Elige…</option>
-      {% for s in severidades %}<option {% if datos.severidad == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-    </select>
+  <label>Descripción
+    <textarea name="descripcion" required maxlength="2000" rows="5" placeholder="Qué viste, cuándo y a quién afecta">{{ datos.descripcion }}</textarea>
   </label>
-  <label>Estado
-    <select name="estado" required>
-      {% for e in estados %}<option {% if datos.estado == e %}selected{% endif %}>{{ e }}</option>{% endfor %}
-    </select>
-  </label>
-  <button>Guardar</button>
+  <fieldset>
+    <legend>Severidad</legend>
+    <div class="niveles">
+      {% set clases = {'Crítica': 'critica', 'Alta': 'alta', 'Media': 'media', 'Baja': 'baja'} %}
+      {% for s in severidades %}
+      <label class="nivel {{ clases[s] }}">
+        <input type="radio" name="severidad" value="{{ s }}" required {% if datos.severidad == s %}checked{% endif %}>
+        <span>{{ s }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="dos">
+    <label>Activo afectado
+      <select name="activo_id" required>
+        <option value="">Elige uno</option>
+        {% for a in activos %}<option value="{{ a.id }}" {% if datos.activo_id == a.id|string %}selected{% endif %}>{{ a.nombre }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Estado
+      <select name="estado" required>
+        {% for e in estados %}<option {% if datos.estado == e %}selected{% endif %}>{{ e }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="acciones">
+    <a class="boton secundario" href="{{ url_for('incidentes') }}">Cancelar</a>
+    <button class="boton">Guardar incidente</button>
+  </div>
 </form>
 {% endblock %}

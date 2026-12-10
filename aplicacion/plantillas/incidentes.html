@@ -1,25 +1,40 @@
 {% extends "base.html" %}
 {% block contenido %}
-<h1>Incidentes registrados ({{ incidentes|length }})</h1>
-{% if incidentes %}
-<div class="tabla">
-<table>
-  <tr><th>N°</th><th>Fecha (UTC)</th><th>Título y descripción</th><th>Activo afectado</th>
-      <th>Severidad</th><th>Estado</th><th>Reportado por</th></tr>
-  {% for i in incidentes %}
-  <tr>
-    <td>{{ i.id }}</td>
-    <td>{{ i.fecha_reporte.strftime('%d-%m-%Y %H:%M') }}</td>
-    <td><strong>{{ i.titulo }}</strong><br>{{ i.descripcion }}</td>
-    <td>{{ i.activo }}</td>
-    <td>{{ i.severidad }}</td>
-    <td>{{ i.estado }}</td>
-    <td>{{ i.reportado_por }}</td>
-  </tr>
-  {% endfor %}
-</table>
+{% set clases = {'Crítica': 'critica', 'Alta': 'alta', 'Media': 'media', 'Baja': 'baja'} %}
+<div class="encabezado">
+  <h1>Incidentes registrados ({{ incidentes|length }})</h1>
+  <a class="boton" href="{{ url_for('nuevo') }}">Reportar incidente</a>
 </div>
+
+<ul class="resumen" aria-label="Incidentes por severidad">
+  {% for severidad, clase in clases.items() %}
+  <li class="{{ clase }}"><strong>{{ incidentes|selectattr('severidad', 'equalto', severidad)|list|length }}</strong> {{ severidad }}</li>
+  {% endfor %}
+</ul>
+
+{% if incidentes %}
+<ol class="lista">
+  {% for i in incidentes %}
+  <li class="incidente {{ clases[i.severidad] }}">
+    <div class="cuerpo">
+      <h3><span class="numero">N° {{ i.id }}</span> {{ i.titulo }}</h3>
+      <p>{{ i.descripcion }}</p>
+      <dl>
+        <div><dt>Activo</dt><dd>{{ i.activo }}</dd></div>
+        <div><dt>Reportado por</dt><dd>{{ i.reportado_por }}</dd></div>
+        <div><dt>Fecha (UTC)</dt><dd>{{ i.fecha_reporte.strftime('%d-%m-%Y %H:%M') }}</dd></div>
+      </dl>
+    </div>
+    <div class="marcas">
+      <span class="severidad">{{ i.severidad }}</span>
+      <span class="estado">{{ i.estado }}</span>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
 {% else %}
-<p>Todavía no hay incidentes.</p>
+<div class="vacio">
+  <p>Todavía no hay incidentes. Cuando reportes el primero aparecerá aquí.</p>
+</div>
 {% endif %}
 {% endblock %}
