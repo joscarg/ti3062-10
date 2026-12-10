@@ -956,7 +956,7 @@
       "id": "P2",
       "objetivo": "Escanear desde el exterior la instancia de base de datos",
       "control": "SC-7, SC-7(5)",
-      "comando": "En AWS CloudShell (fuera de VPC-10): nmap -Pn -p 22,3306 10.10.2.10\nEn la consola de AWS: detalle de bd-10",
+      "comando": "En AWS CloudShell (fuera de VPC-10): nmap -Pn -p 22,3306 10.10.2.10\nEn la consola de AWS: detalle de bd-10\nEn el computador: nc -z -G 5 10.10.2.10 22 y 3306",
       "esperado": "Sin acceso a los puertos; bd-10 no tiene IP pública.",
       "obtenido": "Los puertos 22 y 3306 aparecen como filtered. bd-10 no tiene dirección IPv4 pública.",
       "interpretacion": "Desde fuera de la VPC no se puede llegar a la base de datos y, al no tener IP pública, tampoco desde Internet.",
