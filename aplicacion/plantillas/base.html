@@ -16,6 +16,7 @@
     </nav>
     <form method="post" action="{{ url_for('salir') }}" class="sesion">
       <input type="hidden" name="token" value="{{ token_formulario() }}">
+      <span class="inicial" aria-hidden="true">{{ (session.nombre or '?')[0]|upper }}</span>
       <span>{{ session.nombre }}</span>
       <button class="boton secundario">Salir</button>
     </form>
