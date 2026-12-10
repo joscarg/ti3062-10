@@ -2,3 +2,5 @@
 *.pem
 *.key
 *.ppk
+
+.DS_Store
