@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestión del proyecto TI3062</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header>
+    <h1 id="titulo"></h1>
+    <div class="acciones">
+      <button id="exportar" type="button">Exportar JSON</button>
+      <label class="boton">Importar JSON<input id="importar" type="file" accept=".json,application/json" hidden></label>
+    </div>
+  </header>
+  <nav>
+    <button type="button" data-vista="panel">Panel</button>
+    <button type="button" data-vista="tareas">Tareas</button>
+    <button type="button" data-vista="hitos">Hitos</button>
+    <button type="button" data-vista="proyecto">Proyecto</button>
+  </nav>
+  <p id="aviso" role="status"></p>
+  <main id="vista"></main>
+  <script src="app.js"></script>
+</body>
+</html>

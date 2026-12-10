@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "proyecto": {
+    "nombre": "Registro de incidentes de seguridad - TI3062",
+    "numeroLista": "10",
+    "estudiante": "",
+    "urlSistema": "https://ti3062-10.pages.dev",
+    "urlRepositorio": ""
+  },
+  "problematica": {
+    "contexto": "Empresa ficticia de La Serena que reporta sus incidentes de seguridad por correo y chat, sin seguimiento, responsables ni historial.",
+    "actores": [
+      "Empleado que reporta",
+      "Analista de seguridad",
+      "Jefe TI",
+      "Auditor"
+    ],
+    "procesosAfectados": [
+      "Reporte de incidentes",
+      "Seguimiento y asignación",
+      "Auditoría del historial"
+    ],
+    "necesidadesCriticas": [
+      "Registro centralizado",
+      "Acceso restringido a la información",
+      "Continuidad y respaldo de los datos"
+    ],
+    "caracteristicasClave": [
+      "Información de incidentes confidencial",
+      "Historial que no debe alterarse",
+      "Servicio disponible cuando ocurre un incidente"
+    ],
+    "dependencias": [
+      "Laboratorio de AWS Academy",
+      "Conectividad a Internet",
+      "Motor de base de datos"
+    ],
+    "limitaciones": [
+      "AWS Academy no permite administrar IAM, CloudTrail ni cifrado EBS",
+      "Una sola instancia por capa"
+    ]
+  },
+  "hitos": [
+    {
+      "id": "H1",
+      "nombre": "Sistema base y análisis",
+      "fecha": "2026-12-12"
+    },
+    {
+      "id": "H2",
+      "nombre": "Infraestructura y aplicación",
+      "fecha": "2026-12-14"
+    },
+    {
+      "id": "H3",
+      "nombre": "Endurecimiento y respaldo",
+      "fecha": "2026-12-15"
+    },
+    {
+      "id": "H4",
+      "nombre": "Validación y cierre",
+      "fecha": "2026-12-18"
+    }
+  ],
+  "tareas": [
+    {
+      "id": "T01",
+      "nombre": "Repositorio y publicación inicial",
+      "hito": "H1",
+      "responsable": "",
+      "rol": "Desarrollo",
+      "inicio": "2026-12-09",
+      "termino": "2026-12-09",
+      "dependencia": "",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T02",
+      "nombre": "Sistema de gestión: módulos y JSON",
+      "hito": "H1",
+      "responsable": "",
+      "rol": "Desarrollo",
+      "inicio": "2026-12-09",
+      "termino": "2026-12-12",
+      "dependencia": "T01",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T03",
+      "nombre": "Problema, requerimientos, cloud y NIST",
+      "hito": "H1",
+      "responsable": "",
+      "rol": "Auditoría",
+      "inicio": "2026-12-10",
+      "termino": "2026-12-12",
+      "dependencia": "T01",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T04",
+      "nombre": "VPC, subredes, Security Groups e instancias",
+      "hito": "H2",
+      "responsable": "",
+      "rol": "Administración",
+      "inicio": "2026-12-12",
+      "termino": "2026-12-12",
+      "dependencia": "T03",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T05",
+      "nombre": "Base de datos y aplicación de incidentes",
+      "hito": "H2",
+      "responsable": "",
+      "rol": "Desarrollo",
+      "inicio": "2026-12-13",
+      "termino": "2026-12-14",
+      "dependencia": "T04",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T06",
+      "nombre": "Usuarios, sudo, SSH, MFA, firewall y auditd",
+      "hito": "H3",
+      "responsable": "",
+      "rol": "Administración",
+      "inicio": "2026-12-14",
+      "termino": "2026-12-15",
+      "dependencia": "T05",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T07",
+      "nombre": "LUKS, respaldo, restauración y snapshots",
+      "hito": "H3",
+      "responsable": "",
+      "rol": "Administración",
+      "inicio": "2026-12-15",
+      "termino": "2026-12-15",
+      "dependencia": "T06",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T08",
+      "nombre": "Generación del PDF",
+      "hito": "H4",
+      "responsable": "",
+      "rol": "Desarrollo",
+      "inicio": "2026-12-13",
+      "termino": "2026-12-16",
+      "dependencia": "T02",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T09",
+      "nombre": "Pruebas P1-P8 y hallazgos",
+      "hito": "H4",
+      "responsable": "",
+      "rol": "Auditoría",
+      "inicio": "2026-12-16",
+      "termino": "2026-12-16",
+      "dependencia": "T07",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T10",
+      "nombre": "CIA, riesgos, Gobierno TI y mejoras",
+      "hito": "H4",
+      "responsable": "",
+      "rol": "Auditoría",
+      "inicio": "2026-12-17",
+      "termino": "2026-12-17",
+      "dependencia": "T09",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "T11",
+      "nombre": "Revisión final y ensayo de defensa",
+      "hito": "H4",
+      "responsable": "",
+      "rol": "Auditoría",
+      "inicio": "2026-12-18",
+      "termino": "2026-12-18",
+      "dependencia": "T08, T10",
+      "estado": "Pendiente"
+    }
+  ],
+  "requerimientos": [
+    {
+      "id": "RF-01",
+      "tipo": "Funcional",
+      "descripcion": "Reportar un incidente mediante un formulario"
+    },
+    {
+      "id": "RF-02",
+      "tipo": "Funcional",
+      "descripcion": "Listar incidentes con severidad y estado"
+    },
+    {
+      "id": "RF-03",
+      "tipo": "Funcional",
+      "descripcion": "Asociar cada incidente a quien lo reporta y al activo afectado"
+    },
+    {
+      "id": "RF-04",
+      "tipo": "Funcional",
+      "descripcion": "Exigir inicio de sesión para ver el listado"
+    },
+    {
+      "id": "RNF-01",
+      "tipo": "Seguridad",
+      "descripcion": "Base de datos sin acceso desde Internet"
+    },
+    {
+      "id": "RNF-02",
+      "tipo": "Seguridad",
+      "descripcion": "Administración con llave SSH y TOTP, con registro de auditoría"
+    },
+    {
+      "id": "RNF-03",
+      "tipo": "Disponibilidad",
+      "descripcion": "Respaldo diario y restauración probada"
+    },
+    {
+      "id": "RNF-04",
+      "tipo": "Rendimiento",
+      "descripcion": "Listado en menos de 2 segundos con 500 incidentes"
+    }
+  ],
+  "alternativas": [],
+  "controles": [],
+  "bitacora": [],
+  "pruebas": [],
+  "hallazgos": [],
+  "riesgos": []
+}

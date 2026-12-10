@@ -1,0 +1,19 @@
+# ti3062-10
+
+Sistema web de gestión y planificación del Proyecto Integrador TI3062: registro de incidentes de seguridad.
+
+- **Autor:** (escribe tu nombre)
+- **URL publicada:** https://ti3062-10.pages.dev
+
+## Uso
+
+1. Abre la URL publicada. La primera vez se carga `data/proyecto-10.json`.
+2. Los cambios se guardan en el navegador (IndexedDB).
+3. Usa **Exportar JSON** para respaldar y reemplaza `data/proyecto-10.json` en el repositorio.
+4. Usa **Importar JSON** para restaurar el proyecto.
+
+Para probarlo en tu computador: `python -m http.server 8000` y abre http://localhost:8000
+
+## Estado
+
+Etapa 1: panel, tareas, hitos, datos del proyecto y exportación/importación.
