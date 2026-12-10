@@ -143,7 +143,7 @@ parte_b() {
 
   bloque "web-10: sudo no autorizado y revisión de auditoría (P7, P18)"
   ssh $O -i ~/.ssh/dev10 dev10@$IP 'for c in "sudo -n cat /etc/shadow" "ls /var/log/audit"; do printf "\n%s@%s \$ %s\n" $(whoami) $(hostname) "$c"; $c 2>&1; done'
-  ssh $O -i ~/.ssh/audit10 audit10@$IP 'printf "\n%s@%s \$ sudo ausearch -k uso_sudo -ua dev10\n" $(whoami) $(hostname); sudo -n /usr/sbin/ausearch -k uso_sudo -ua dev10 -i 2>&1 | grep -E "type=(SYSCALL|PROCTITLE)" | tail -2 | cut -c1-300; printf "\n%s@%s \$ sudo aureport -au\n" $(whoami) $(hostname); sudo -n /usr/sbin/aureport -au 2>&1 | tail -6'
+  ssh $O -i ~/.ssh/audit10 audit10@$IP 'printf "\n%s@%s \$ sudo ausearch --input-logs -k uso_sudo -ua dev10\n" $(whoami) $(hostname); sudo -n /usr/sbin/ausearch --input-logs -k uso_sudo -ua dev10 -i 2>&1 | grep -E "type=(SYSCALL|PROCTITLE)" | tail -4; printf "\n%s@%s \$ sudo aureport --input-logs -au\n" $(whoami) $(hostname); sudo -n /usr/sbin/aureport --input-logs -au 2>&1 | tail -6'
   pausa B5
 }
 
