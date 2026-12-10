@@ -157,7 +157,7 @@ function definicionPDF(hoja, titulo) {
 
 async function generarPDF(boton) {
   boton.disabled = true;
-  avisar('Generando el PDF…');
+  avisar('Generando el PDF…', 'espera');
   try {
     await cargarLibreria();
     // Se vuelve a armar para que use los datos y la fecha de este momento.
@@ -166,7 +166,7 @@ async function generarPDF(boton) {
     const nombre = `Informe TI3062-${datos.proyecto.numeroLista} ${datos.proyecto.estudiante || ''}`
       .replace(/[\\/:*?"<>|]/g, '').trim();
     await pdfMake.createPdf(definicionPDF(hoja, nombre)).download(nombre + '.pdf');
-    avisar('PDF descargado. Búscalo en tu carpeta Descargas.');
+    avisar('PDF descargado. Búscalo en tu carpeta Descargas.', 'ok');
   } catch (e) {
     avisar('No se pudo generar el PDF: ' + e.message);
   }

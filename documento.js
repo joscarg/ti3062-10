@@ -249,7 +249,7 @@ function armarDocumento() {
 }
 
 function dibujarDocumento(main) {
-  const boton = crear('button', 'Generar PDF', { type: 'button', id: 'generar' });
+  const boton = crear('button', 'Generar PDF', { type: 'button', id: 'generar', class: 'principal' });
   boton.onclick = () => generarPDF(boton);
   const barra = crear('div', null, { class: 'no-imprimir' });
   barra.append(boton, crear('p', 'El archivo se descarga directamente. Abajo ves la vista previa.'));

@@ -7,29 +7,49 @@
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-  <header>
-    <h1 id="titulo"></h1>
-    <div class="acciones">
-      <button id="exportar" type="button">Exportar JSON</button>
-      <label class="boton">Importar JSON<input id="importar" type="file" accept=".json,application/json" hidden></label>
-    </div>
-  </header>
-  <nav>
-    <button type="button" data-vista="panel">Panel</button>
-    <button type="button" data-vista="tareas">Tareas</button>
-    <button type="button" data-vista="hitos">Hitos</button>
-    <button type="button" data-vista="problematica">Problemática</button>
-    <button type="button" data-vista="requerimientos">Requerimientos</button>
-    <button type="button" data-vista="cloud">Cloud</button>
-    <button type="button" data-vista="nist">NIST</button>
-    <button type="button" data-vista="bitacora">Bitácora</button>
-    <button type="button" data-vista="validacion">Validación</button>
-    <button type="button" data-vista="cierre">Cierre</button>
-    <button type="button" data-vista="proyecto">Proyecto</button>
-    <button type="button" data-vista="documento">Documento</button>
-  </nav>
-  <p id="aviso" role="status"></p>
-  <main id="vista"></main>
+  <div class="app">
+    <header class="lateral">
+      <div class="marca">
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+          <path fill="currentColor" d="M12 2 4 5v6c0 5 3.400 9.400 8 11 4.600-1.600 8-6 8-11V5z"/>
+          <path fill="none" stroke="#14213d" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="m8.500 12 2.500 2.500 4.500-5"/>
+        </svg>
+        <h1 id="titulo"></h1>
+      </div>
+      <nav aria-label="Secciones">
+        <div class="grupo">
+          <p>Planificación</p>
+          <button type="button" data-vista="panel">Panel</button>
+          <button type="button" data-vista="tareas">Tareas</button>
+          <button type="button" data-vista="hitos">Hitos</button>
+        </div>
+        <div class="grupo">
+          <p>Análisis</p>
+          <button type="button" data-vista="problematica">Problemática</button>
+          <button type="button" data-vista="requerimientos">Requerimientos</button>
+          <button type="button" data-vista="cloud">Cloud</button>
+        </div>
+        <div class="grupo">
+          <p>Seguridad</p>
+          <button type="button" data-vista="nist">NIST</button>
+          <button type="button" data-vista="bitacora">Bitácora</button>
+          <button type="button" data-vista="validacion">Validación</button>
+          <button type="button" data-vista="cierre">Cierre</button>
+        </div>
+        <div class="grupo">
+          <p>Informe</p>
+          <button type="button" data-vista="proyecto">Proyecto</button>
+          <button type="button" data-vista="documento">Documento</button>
+        </div>
+      </nav>
+      <div class="datos">
+        <button id="exportar" type="button">Exportar JSON</button>
+        <label class="boton">Importar JSON<input id="importar" type="file" accept=".json,application/json" hidden></label>
+      </div>
+    </header>
+    <main id="vista"></main>
+  </div>
+  <div id="aviso" role="status"></div>
   <script src="app.js"></script>
   <script src="documento.js"></script>
   <script src="pdf.js"></script>

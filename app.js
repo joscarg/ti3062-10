@@ -162,16 +162,16 @@ const CAMPOS_RIESGO = [
 const PILARES = [['confidencialidad', 'Confidencialidad'], ['integridad', 'Integridad'], ['disponibilidad', 'Disponibilidad']];
 const CAMPOS_CIA = PILARES.flatMap(([id, nombre]) => [
   { id, texto: nombre + ': análisis e impacto en la operación', tipo: 'textarea', requerido: true },
-  { id: id + 'Controles', texto: nombre + ': controles que la protegen (separados por coma)', requerido: true }
+  { id: id + 'Controles', texto: nombre + ': controles que la protegen (separados por coma)', requerido: true, ancho: true }
 ]);
 const CAMPOS_GOBIERNO = AREAS_GOBIERNO.map(a => ({ id: a, texto: 'Coherencia en ' + a.toLowerCase(), tipo: 'textarea', requerido: true }));
 
 const CAMPOS_PROYECTO = [
-  { id: 'nombre', texto: 'Nombre del proyecto', requerido: true },
+  { id: 'nombre', texto: 'Nombre del proyecto', requerido: true, ancho: true },
   { id: 'numeroLista', texto: 'Número de lista', requerido: true },
   { id: 'estudiante', texto: 'Estudiante' },
-  { id: 'urlSistema', texto: 'URL del sistema', tipo: 'url' },
-  { id: 'urlRepositorio', texto: 'URL del repositorio', tipo: 'url' }
+  { id: 'urlSistema', texto: 'URL del sistema', tipo: 'url', ancho: true },
+  { id: 'urlRepositorio', texto: 'URL del repositorio', tipo: 'url', ancho: true }
 ];
 
 let datos;
@@ -230,8 +230,35 @@ function crear(etiqueta, texto, atributos = {}) {
   return el;
 }
 
-function avisar(mensaje) {
-  document.getElementById('aviso').textContent = mensaje;
+// Aviso flotante. tipo: 'ok' (se cierra solo), 'error' (queda hasta cerrarlo) o 'espera'.
+let relojAviso;
+function avisar(mensaje, tipo = 'error') {
+  const caja = document.getElementById('aviso');
+  clearTimeout(relojAviso);
+  caja.replaceChildren();
+  if (!mensaje) return;
+  const tarjeta = crear('div', null, { class: 'toast ' + tipo });
+  tarjeta.append(crear('span', { ok: '✓', error: '!', espera: '' }[tipo], { class: 'icono', 'aria-hidden': 'true' }),
+    crear('span', mensaje, { class: 'mensaje' }));
+  if (tipo !== 'espera') {
+    const cerrar = crear('button', '×', { type: 'button', class: 'cerrar', 'aria-label': 'Cerrar aviso' });
+    cerrar.onclick = () => avisar('');
+    tarjeta.append(cerrar);
+  }
+  caja.append(tarjeta);
+  if (tipo === 'ok') relojAviso = setTimeout(() => avisar(''), 5000);
+}
+
+// Color de cada estado.
+const TONOS = {
+  'Completada': 'ok', 'Aprobada': 'ok', 'Implementado': 'ok', 'Corregido': 'ok',
+  'En curso': 'curso', 'Abierto': 'curso', 'Impacto Medio': 'curso',
+  'Fallida': 'mal', 'Impacto Alto': 'mal',
+  'Heredado del proveedor': 'info'
+};
+
+function etiquetaEstado(texto) {
+  return crear('span', texto, { class: 'estado ' + (TONOS[texto] || '') });
 }
 
 function dependencias(tarea) {
@@ -260,22 +287,50 @@ function dibujar() {
 function dibujarPanel(main) {
   const total = datos.tareas.length;
   const cuenta = (lista, estado) => lista.filter(x => x.estado === estado).length;
-  const avance = total ? Math.round(100 * cuenta(datos.tareas, 'Completada') / total) : 0;
-  const indicadores = [
-    ['Avance', avance + ' %'],
-    ...ESTADOS.map(e => ['Tareas: ' + e, cuenta(datos.tareas, e)]),
-    ['Controles implementados', cuenta(datos.controles, 'Implementado')],
-    ['Pruebas aprobadas', cuenta(datos.pruebas, 'Aprobada')],
-    ['Pruebas fallidas', cuenta(datos.pruebas, 'Fallida')],
-    ['Riesgos residuales', datos.riesgos.length]
-  ];
+  const hechas = cuenta(datos.tareas, 'Completada');
+  const avance = total ? Math.round(100 * hechas / total) : 0;
+
+  const anillo = crear('div', null, { class: 'anillo' });
+  anillo.style.setProperty('--p', avance);
+  const centro = crear('div');
+  centro.append(crear('strong', avance + ' %'), crear('span', 'Avance'));
+  anillo.append(centro);
+
+  const texto = crear('div', null, { class: 'resumen' });
+  const estados = crear('ul');
+  for (const e of ESTADOS) estados.append(crear('li', `Tareas: ${e} ${cuenta(datos.tareas, e)}`));
+  texto.append(crear('h3', `${hechas} de ${total} tareas completadas`), estados);
+  const actual = datos.tareas.find(t => t.estado === 'En curso');
+  if (actual) texto.append(crear('p', `Ahora: ${actual.id}, ${actual.nombre}`));
+  const principal = crear('section', null, { class: 'avance' });
+  principal.append(anillo, texto);
+
+  const fallidas = cuenta(datos.pruebas, 'Fallida');
   const grilla = crear('div', null, { class: 'tarjetas' });
-  for (const [texto, valor] of indicadores) {
-    const t = crear('div', texto, { class: 'tarjeta' });
+  for (const [nombre, valor, tono] of [
+    ['Controles implementados', cuenta(datos.controles, 'Implementado'), 'ok'],
+    ['Pruebas aprobadas', cuenta(datos.pruebas, 'Aprobada'), 'ok'],
+    ['Pruebas fallidas', fallidas, fallidas ? 'mal' : 'ok'],
+    ['Riesgos residuales', datos.riesgos.length, 'curso']
+  ]) {
+    const t = crear('div', nombre, { class: 'tarjeta ' + tono });
     t.append(crear('strong', valor));
     grilla.append(t);
   }
-  main.append(crear('h2', 'Resumen'), grilla);
+
+  const hitos = crear('ul', null, { class: 'hitos' });
+  for (const hito of datos.hitos) {
+    const tareas = datos.tareas.filter(t => t.hito === hito.id);
+    const listas = cuenta(tareas, 'Completada');
+    const fila = crear('li');
+    const nombre = crear('div');
+    nombre.append(crear('span', hito.id, { class: 'codigo-id' }), hito.nombre, crear('small', 'Fecha: ' + hito.fecha));
+    fila.append(nombre,
+      crear('progress', null, { max: tareas.length || 1, value: listas, 'aria-label': 'Avance de ' + hito.id }),
+      crear('span', `${listas} de ${tareas.length}`, { class: 'cuenta' }));
+    hitos.append(fila);
+  }
+  main.append(crear('h2', 'Resumen'), principal, grilla, crear('h2', 'Hitos'), hitos);
 }
 
 function crearFormulario(campos, valores, alGuardar) {
@@ -291,6 +346,7 @@ function crearFormulario(campos, valores, alGuardar) {
       etiqueta.className = 'ancho';
     } else {
       control = crear('input', null, { type: campo.tipo || 'text' });
+      if (campo.ancho) etiqueta.className = 'ancho';
     }
     control.name = campo.id;
     control.required = Boolean(campo.requerido);
@@ -300,7 +356,7 @@ function crearFormulario(campos, valores, alGuardar) {
     form.append(etiqueta);
   }
   const botones = crear('div', null, { class: 'botones' });
-  botones.append(crear('button', 'Guardar', { type: 'submit' }));
+  botones.append(crear('button', 'Guardar', { type: 'submit', class: 'principal' }));
   const cancelar = crear('button', 'Cancelar', { type: 'button' });
   cancelar.onclick = () => { avisar(''); dibujar(); };
   botones.append(cancelar);
@@ -318,13 +374,23 @@ function crearFormulario(campos, valores, alGuardar) {
 }
 
 async function guardarYAvisar(mensaje) {
+  avisar('Guardando…', 'espera');
+  // Evita guardar dos veces mientras se escribe en el navegador.
+  document.querySelectorAll('form button[type="submit"]').forEach(b => {
+    b.disabled = true;
+    b.textContent = 'Guardando…';
+  });
+  const altura = window.scrollY;
+  let correcto = true;
   try {
     await guardar();
-    avisar(mensaje);
   } catch (e) {
-    avisar('No se pudo guardar en el navegador. Exporta el JSON para no perder los cambios.');
+    correcto = false;
   }
   dibujar();
+  window.scrollTo(0, altura);
+  if (correcto) avisar(mensaje, 'ok');
+  else avisar('No se pudo guardar en el navegador. Exporta el JSON para no perder los cambios.');
 }
 
 function revisar(nombre, nuevo, original) {
@@ -408,12 +474,15 @@ function dibujarModulo(main, nombre) {
     const fila = crear('tr');
     for (const c of campos) {
       const valor = c.id === 'responsable' ? registro[c.id] || datos.proyecto.estudiante : registro[c.id];
-      fila.append(crear('td', valor || '—'));
+      const celda = crear('td', valor || '—', c.tipo === 'date' ? { class: 'fecha' } : {});
+      if (c.id === 'estado' && valor) celda.replaceChildren(etiquetaEstado(valor));
+      if (c.id === 'id') celda.replaceChildren(crear('span', valor, { class: 'codigo-id' }));
+      fila.append(celda);
     }
     const acciones = crear('td');
     const editar = crear('button', 'Editar', { type: 'button' });
     editar.onclick = () => abrirFormulario(registro);
-    const borrar = crear('button', 'Eliminar', { type: 'button' });
+    const borrar = crear('button', 'Eliminar', { type: 'button', class: 'peligro' });
     borrar.onclick = () => {
       const enUso = usos(nombre, registro.id);
       if (enUso) return avisar(`No se puede eliminar ${registro.id}: lo usa ${enUso}.`);
@@ -421,16 +490,24 @@ function dibujarModulo(main, nombre) {
       datos[nombre] = datos[nombre].filter(x => x !== registro);
       guardarYAvisar('Registro eliminado.');
     };
-    acciones.append(editar, borrar);
+    const grupo = crear('div', null, { class: 'botones-fila' });
+    grupo.append(editar, borrar);
+    acciones.append(grupo);
     fila.append(acciones);
     tabla.append(fila);
   }
 
-  const agregar = crear('button', 'Agregar', { type: 'button' });
+  const agregar = crear('button', 'Agregar', { type: 'button', class: 'principal' });
   agregar.onclick = () => abrirFormulario(null);
   const contenedor = crear('div', null, { class: 'tabla' });
   contenedor.append(tabla);
-  main.append(crear('h2', titulo), agregar, crear('p'), contenedor);
+  main.append(encabezadoSeccion(titulo, agregar), contenedor);
+}
+
+function encabezadoSeccion(titulo, boton) {
+  const cabecera = crear('div', null, { class: 'encabezado' });
+  cabecera.append(crear('h2', titulo), boton);
+  return cabecera;
 }
 
 function dibujarProyecto(main) {
@@ -497,7 +574,7 @@ function dibujarCloud(main) {
     const celda = crear('td');
     const editar = crear('button', 'Editar', { type: 'button' });
     editar.onclick = () => abrirFormulario(alternativa);
-    const borrar = crear('button', 'Eliminar', { type: 'button' });
+    const borrar = crear('button', 'Eliminar', { type: 'button', class: 'peligro' });
     borrar.onclick = () => {
       if (seleccion.proveedor === alternativa.proveedor) return avisar('No se puede eliminar el proveedor seleccionado.');
       if (!confirm(`¿Eliminar ${alternativa.proveedor}?`)) return;
@@ -509,7 +586,7 @@ function dibujarCloud(main) {
   }
   tabla.append(filaAcciones);
 
-  const agregar = crear('button', 'Agregar alternativa', { type: 'button' });
+  const agregar = crear('button', 'Agregar alternativa', { type: 'button', class: 'principal' });
   agregar.onclick = () => abrirFormulario(null);
   const contenedor = crear('div', null, { class: 'tabla' });
   contenedor.append(tabla);
@@ -519,7 +596,7 @@ function dibujarCloud(main) {
     { id: 'justificacion', texto: 'Justificación frente a los RF/RNF', tipo: 'textarea', requerido: true },
     { id: 'gobiernoTI', texto: 'Relación con Gobierno TI', tipo: 'textarea', requerido: true }
   ];
-  main.append(crear('h2', 'Análisis cloud y multicloud'), agregar, crear('p'), contenedor,
+  main.append(encabezadoSeccion('Análisis cloud y multicloud', agregar), contenedor,
     crear('h2', 'Selección'),
     crearFormulario(camposSeleccion, seleccion, nuevo => {
       datos.seleccion = nuevo;
@@ -649,7 +726,7 @@ function crearGaleria(main, ficha, registro, referencia) {
       crear('small', 'Referencia: ' + evidencia.referencia));
     const editar = crear('button', 'Editar', { type: 'button' });
     editar.onclick = () => abrirEn(main, ficha, formularioEvidencia(registro, evidencia, referencia));
-    const quitar = crear('button', 'Eliminar', { type: 'button' });
+    const quitar = crear('button', 'Eliminar', { type: 'button', class: 'peligro' });
     quitar.onclick = () => {
       if (!confirm(`¿Eliminar la evidencia "${evidencia.titulo}"?`)) return;
       registro.evidencias = registro.evidencias.filter(e => e !== evidencia);
@@ -664,14 +741,14 @@ function crearGaleria(main, ficha, registro, referencia) {
 }
 
 function dibujarBitacora(main) {
-  const agregar = crear('button', 'Agregar registro', { type: 'button' });
+  const agregar = crear('button', 'Agregar registro', { type: 'button', class: 'principal' });
   agregar.onclick = () => abrirEn(main, aviso, formularioRegistro(null));
   const megas = new Blob([JSON.stringify(datos, null, 2)]).size / 1048576;
   const aviso = crear('p', 'Este archivo se publica en GitHub: no subas capturas con claves, contraseñas, ' +
     'tokens, secretos MFA, códigos QR ni códigos de emergencia. Revisa cada imagen antes de adjuntarla.', { class: 'cuidado' });
   const espacio = crear('p', `Tamaño del proyecto: ${megas.toFixed(1)} MB de ${MAXIMO_MB} MB.` +
     (megas > MAXIMO_MB * 0.8 ? ' ¡Queda poco espacio!' : ''));
-  main.append(crear('h2', 'Bitácora de implementación'), agregar, espacio, aviso);
+  main.append(encabezadoSeccion('Bitácora de implementación', agregar), espacio, aviso);
 
   const ordenados = [...datos.bitacora].sort((a, b) =>
     String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id)));
@@ -679,10 +756,11 @@ function dibujarBitacora(main) {
 
   for (const registro of ordenados) {
     const ficha = crear('article', null, { class: 'ficha' });
-    ficha.append(
-      crear('h3', `${registro.id} · ${registro.fecha} · ${registro.configuracion}`),
-      crear('p', `${registro.categoria} · Responsable: ${registro.responsable || datos.proyecto.estudiante}` +
-        ` · Relacionado: ${registro.referencia}`, { class: 'detalle' }),
+    const titulo = crear('h3');
+    titulo.append(crear('span', registro.id, { class: 'codigo-id' }), registro.configuracion);
+    ficha.append(titulo,
+      crear('p', `${registro.fecha}, ${registro.categoria}. Responsable: ${registro.responsable || datos.proyecto.estudiante}.` +
+        ` Relacionado: ${registro.referencia}.`, { class: 'detalle' }),
       crear('pre', registro.comando),
       crear('p', registro.justificacion, { class: 'texto' }));
 
@@ -691,7 +769,7 @@ function dibujarBitacora(main) {
     const adjuntar = botonAdjuntar(main, ficha, registro, referencia);
     const editar = crear('button', 'Editar registro', { type: 'button' });
     editar.onclick = () => abrirEn(main, ficha, formularioRegistro(registro));
-    const borrar = crear('button', 'Eliminar registro', { type: 'button' });
+    const borrar = crear('button', 'Eliminar registro', { type: 'button', class: 'peligro' });
     borrar.onclick = () => {
       if (!confirm(`¿Eliminar ${registro.id} y sus capturas?`)) return;
       datos.bitacora = datos.bitacora.filter(r => r !== registro);
@@ -738,9 +816,10 @@ function dibujarFichas(main, { nombre, titulo, campos, prefijo, encabezado, conC
     else datos[nombre].push(conCapturas ? { ...nuevo, evidencias: [] } : nuevo);
     guardarYAvisar('Cambios guardados.');
   });
-  const agregar = crear('button', 'Agregar', { type: 'button' });
-  agregar.onclick = () => abrirEn(main, agregar, formulario(null));
-  seccion.append(crear('h2', titulo), agregar);
+  const agregar = crear('button', 'Agregar', { type: 'button', class: 'principal' });
+  const cabecera = encabezadoSeccion(titulo, agregar);
+  agregar.onclick = () => abrirEn(main, cabecera, formulario(null));
+  seccion.append(cabecera);
   if (!datos[nombre].length) seccion.append(crear('p', 'Todavía no hay registros.'));
 
   const ordenados = [...datos[nombre]].sort((a, b) =>
@@ -750,8 +829,11 @@ function dibujarFichas(main, { nombre, titulo, campos, prefijo, encabezado, conC
     if (conCapturas) {
       ficha.open = abiertas.has(registro.id);
       ficha.ontoggle = () => ficha.open ? abiertas.add(registro.id) : abiertas.delete(registro.id);
-      ficha.append(crear('summary', encabezado(registro)));
-    } else ficha.append(crear('h3', encabezado(registro)));
+    }
+    const [estado, texto] = encabezado(registro);
+    const cabeza = crear(conCapturas ? 'summary' : 'h3');
+    cabeza.append(crear('span', registro.id, { class: 'codigo-id' }), etiquetaEstado(estado), texto);
+    ficha.append(cabeza);
     for (const c of campos) {
       if (c.id === 'id' || !registro[c.id] || (conCapturas && (c.id === 'objetivo' || c.id === 'estado'))) continue;
       const etiqueta = c.corto || c.texto;
@@ -773,7 +855,7 @@ function dibujarFichas(main, { nombre, titulo, campos, prefijo, encabezado, conC
     }
     const editar = crear('button', 'Editar', { type: 'button' });
     editar.onclick = () => abrirEn(main, ficha, formulario(registro));
-    const borrar = crear('button', 'Eliminar', { type: 'button' });
+    const borrar = crear('button', 'Eliminar', { type: 'button', class: 'peligro' });
     borrar.onclick = () => {
       const quien = usos(nombre, registro.id);
       if (quien) return avisar(`No se puede eliminar ${registro.id}: lo usa ${quien}.`);
@@ -803,6 +885,7 @@ function dibujarVerificacion(main) {
       pruebas.map(p => `${p.id}: ${p.estado}`).join(' · ') || (heredado ? 'Lo verifica el proveedor' : 'Sin prueba')]) {
       fila.append(crear('td', valor));
     }
+    fila.children[2].replaceChildren(etiquetaEstado(control.estado));
     tabla.append(fila);
   }
   const contenedor = crear('div', null, { class: 'tabla' });
@@ -814,11 +897,11 @@ function dibujarVerificacion(main) {
 function dibujarValidacion(main) {
   dibujarFichas(main, {
     nombre: 'pruebas', titulo: 'Pruebas', campos: CAMPOS_PRUEBA, prefijo: 'P', conCapturas: true,
-    encabezado: p => `${p.id} · ${p.estado} · ${p.objetivo}`
+    encabezado: p => [p.estado, p.objetivo]
   });
   dibujarFichas(main, {
     nombre: 'hallazgos', titulo: 'Hallazgos y contraste con NIST', campos: CAMPOS_HALLAZGO, prefijo: 'HZ',
-    encabezado: h => `${h.id} · ${h.clasificacion} · ${h.estado}`
+    encabezado: h => [h.estado, h.clasificacion]
   });
   dibujarVerificacion(main);
 }
@@ -833,7 +916,7 @@ function dibujarCierre(main) {
     }));
   dibujarFichas(main, {
     nombre: 'riesgos', titulo: 'Riesgos residuales y acciones de mejora', campos: CAMPOS_RIESGO, prefijo: 'R',
-    encabezado: r => `${r.id} · Impacto ${r.nivel}`
+    encabezado: r => ['Impacto ' + r.nivel, '']
   });
   main.append(crear('h2', 'Coherencia con Gobierno TI'),
     crearFormulario(CAMPOS_GOBIERNO, datos.gobierno || {}, nuevo => {
@@ -879,7 +962,7 @@ async function iniciar() {
     return;
   }
   document.querySelectorAll('nav button').forEach(b => {
-    b.onclick = () => { vistaActual = b.dataset.vista; avisar(''); dibujar(); };
+    b.onclick = () => { vistaActual = b.dataset.vista; avisar(''); dibujar(); window.scrollTo(0, 0); };
   });
   document.getElementById('exportar').onclick = exportar;
   document.getElementById('importar').onchange = importar;
