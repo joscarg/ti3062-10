@@ -87,7 +87,7 @@
       "inicio": "2026-12-09",
       "termino": "2026-12-12",
       "dependencia": "T01",
-      "estado": "Pendiente"
+      "estado": "En curso"
     },
     {
       "id": "T03",
@@ -98,7 +98,7 @@
       "inicio": "2026-12-10",
       "termino": "2026-12-12",
       "dependencia": "T01",
-      "estado": "Pendiente"
+      "estado": "En curso"
     },
     {
       "id": "T04",
@@ -231,10 +231,49 @@
       "descripcion": "Listado en menos de 2 segundos con 500 incidentes"
     }
   ],
-  "alternativas": [],
+  "alternativas": [
+    {
+      "proveedor": "AWS",
+      "servicio": "EC2 (máquinas virtuales), VPC (red), Security Groups (firewall) y snapshots de EBS.",
+      "seguridad": "IAM, Security Groups, CloudTrail y cifrado de EBS. AWS Academy no permite administrar IAM, CloudTrail ni el cifrado EBS.",
+      "disponibilidad": "Regiones con varias zonas de disponibilidad. En noviembre de 2026 abrió una región en Chile para clientes seleccionados; el proyecto usa una sola zona del laboratorio.",
+      "costo": "",
+      "fuente": "https://calculator.aws/",
+      "beneficios": "Disponible en AWS Academy. Un Security Group puede usar otro como origen, lo que aísla la base de datos.",
+      "limitaciones": "Laboratorio con tiempo, crédito y permisos limitados.",
+      "riesgos": "El servicio se detiene al cerrar el laboratorio y cada capa es un punto único de falla."
+    },
+    {
+      "proveedor": "Microsoft Azure",
+      "servicio": "Virtual Machines, Virtual Network, Network Security Groups y snapshots de Managed Disks.",
+      "seguridad": "Microsoft Entra ID, Network Security Groups, Activity Log y cifrado de discos administrados.",
+      "disponibilidad": "Zonas de disponibilidad según la región. Tiene región en Santiago (Chile Central).",
+      "costo": "",
+      "fuente": "https://azure.microsoft.com/pricing/calculator/",
+      "beneficios": "Integración con entornos Microsoft y posibilidad de mantener los datos en Chile.",
+      "limitaciones": "No forma parte del laboratorio de la asignatura y requiere una cuenta aparte.",
+      "riesgos": "Errores de configuración por menor experiencia y costos por recursos que queden encendidos."
+    },
+    {
+      "proveedor": "Google Cloud",
+      "servicio": "Compute Engine, VPC, reglas de firewall de VPC y snapshots de Persistent Disk.",
+      "seguridad": "Cloud IAM, reglas de firewall, Cloud Audit Logs y cifrado en reposo por defecto.",
+      "disponibilidad": "Regiones con varias zonas. Tiene región en Santiago (southamerica-west1).",
+      "costo": "",
+      "fuente": "https://cloud.google.com/products/calculator",
+      "beneficios": "Cifrado en reposo por defecto y región en Chile.",
+      "limitaciones": "No forma parte del laboratorio de la asignatura y requiere una cuenta aparte.",
+      "riesgos": "Errores de configuración por menor experiencia y costos por tráfico o recursos encendidos."
+    }
+  ],
   "controles": [],
   "bitacora": [],
   "pruebas": [],
   "hallazgos": [],
-  "riesgos": []
+  "riesgos": [],
+  "seleccion": {
+    "proveedor": "AWS",
+    "justificacion": "Las tres alternativas cubren las capacidades técnicas. Se elige AWS porque está disponible en AWS Academy y permite cumplir: RF-01 a RF-04 con dos máquinas Ubuntu (aplicación y MariaDB); RNF-01 con una subred privada y un Security Group que solo acepta a sg-web-10; RNF-02 con llave SSH, TOTP y auditd en el sistema operativo; RNF-03 con respaldo diario cifrado y snapshots; RNF-04 con instancias pequeñas, que se verificará con una prueba. En costo mensual estimado, Google Cloud es el más bajo (17,19 USD) y AWS (21,61 USD) es similar a Azure (21,81 USD). Se mantiene AWS porque es el entorno disponible en AWS Academy.",
+    "gobiernoTI": "Identidad: usuarios por grupo funcional. Acceso: mínimo privilegio con Security Groups, firewall y sudo. Monitoreo: auditd. Continuidad: snapshots y restauración probada. Respaldo: copia diaria en volumen cifrado."
+  }
 }
