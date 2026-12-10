@@ -255,6 +255,7 @@ async function abrirProyecto(clave, contenido) {
   datos = contenido;
   claveActiva = clave;
   abiertas.clear();
+  filtros.pruebas = filtros.bitacora = '';
   await escribir('activo', clave);
 }
 
@@ -401,7 +402,9 @@ function dibujar() {
   document.getElementById('titulo').textContent = datos.proyecto.nombre;
   document.querySelectorAll('nav button').forEach(b =>
     b.classList.toggle('activo', b.dataset.vista === vistaActual));
+  dibujarMarco();
   const main = document.getElementById('vista');
+  main.className = 'hoja';
   main.replaceChildren();
   if (vistaActual === 'panel') dibujarPanel(main);
   else if (vistaActual === 'proyecto') dibujarProyecto(main);
@@ -415,39 +418,295 @@ function dibujar() {
   else dibujarModulo(main, vistaActual);
 }
 
+function tarjetaPanel(titulo, clase) {
+  const caja = crear('section', null, { class: 'bloque ' + (clase || '') });
+  if (titulo) caja.append(crear('h3', titulo));
+  return caja;
+}
+
+let animarPanel = true; // la entrada animada solo ocurre al llegar al panel
+
+function irA(vista) {
+  if (vista === 'panel' && vistaActual !== 'panel') animarPanel = true;
+  vistaActual = vista;
+  avisar('');
+  dibujar();
+  window.scrollTo(0, 0);
+}
+
+const ICONOS = {
+  escudo: 'M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z',
+  visto: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 12l3 3 5-6',
+  equis: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9l6 6M15 9l-6 6',
+  alerta: 'M12 3 2.5 20h19zM12 10v4M12 17v.5',
+  consola: 'M3 5h18v14H3zM7 10l3 2.500L7 15M12.500 15H17',
+  hoja: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7'
+};
+
+function icono(nombre) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const trazo = document.createElementNS(ns, 'path');
+  trazo.setAttribute('d', ICONOS[nombre]);
+  svg.append(trazo);
+  return svg;
+}
+
+// Los números suben desde cero durante la entrada.
+function contar(elemento, valor, animar) {
+  if (!animar || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    elemento.textContent = valor;
+    return;
+  }
+  const inicio = performance.now();
+  elemento.textContent = 0;
+  const paso = ahora => {
+    const k = Math.min(1, Math.max(0, (ahora - inicio) / 800));
+    elemento.textContent = Math.round(valor * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+
+function plural(n, uno, varios) {
+  return `${n} ${n === 1 ? uno : varios}`;
+}
+
+const porId = (a, b) => String(a.id).localeCompare(String(b.id), 'es', { numeric: true });
+
+// Estado de verificación de un control según las pruebas que lo citan.
+function verificacion(control) {
+  const pruebas = datos.pruebas.filter(p => lista(p.control).includes(control.id));
+  if (control.estado === 'Heredado del proveedor') return ['heredado', 'Heredado del proveedor', pruebas];
+  if (!pruebas.length) return ['sin', 'Sin prueba', pruebas];
+  if (pruebas.some(p => p.estado === 'Fallida')) return ['fallida', 'Con prueba fallida', pruebas];
+  if (control.estado !== 'Implementado' || pruebas.some(p => p.estado !== 'Aprobada')) return ['pendiente', 'Pendiente', pruebas];
+  return ['verificado', 'Verificado', pruebas];
+}
+
+// Una casilla por control, agrupadas por capa. Al tocarla se ven sus pruebas.
+function matrizControles() {
+  const caja = tarjetaPanel('Mapa de controles NIST', 'mapa');
+  if (!datos.controles.length) {
+    caja.append(crear('p', 'Todavía no hay controles registrados.', { class: 'vacio' }));
+    return caja;
+  }
+  const detalle = crear('div', null, { class: 'detalle-control', 'aria-live': 'polite' });
+  detalle.append(crear('p', 'Elige un control para ver las pruebas que lo verifican.'));
+  for (const capa of [...CAPAS, 'Sin capa']) {
+    const controles = datos.controles.filter(c => (CAPAS.includes(c.capa) ? c.capa : 'Sin capa') === capa);
+    if (!controles.length) continue;
+    const fila = crear('div', null, { class: 'capa' });
+    const celdas = crear('div', null, { class: 'celdas' });
+    for (const control of controles) {
+      const [clase, texto, pruebas] = verificacion(control);
+      const celda = crear('button', control.id, {
+        type: 'button', class: 'celda ' + clase, 'aria-pressed': 'false',
+        'aria-label': `${control.id}: ${texto}`, title: `${control.nombre}: ${texto}`
+      });
+      celda.onclick = () => {
+        caja.querySelectorAll('.celda').forEach(x => x.setAttribute('aria-pressed', String(x === celda)));
+        const info = crear('div');
+        info.append(crear('strong', `${control.id} ${control.nombre}`),
+          crear('p', `${texto}. ${pruebas.map(p => `${p.id}: ${p.estado}`).join(', ') || 'No tiene pruebas asociadas.'}`),
+          crear('small', 'Riesgo que mitiga: ' + (control.riesgo || '—')));
+        detalle.replaceChildren(info);
+        if (pruebas.length) {
+          const ver = crear('button', 'Ver pruebas', { type: 'button', class: 'principal' });
+          ver.onclick = () => { filtros.pruebas = control.id; irA('validacion'); };
+          detalle.append(ver);
+        }
+      };
+      celdas.append(celda);
+    }
+    fila.append(crear('span', capa, { class: 'nombre-capa' }), celdas);
+    caja.append(fila);
+  }
+  const leyenda = crear('ul', null, { class: 'leyenda' });
+  for (const [clase, texto] of [['verificado', 'Verificado'], ['pendiente', 'Pendiente'], ['fallida', 'Con prueba fallida'],
+    ['sin', 'Sin prueba'], ['heredado', 'Heredado del proveedor']]) {
+    const cantidad = datos.controles.filter(c => verificacion(c)[0] === clase).length;
+    if (cantidad) leyenda.append(crear('li', `${texto}: ${cantidad}`, { class: clase }));
+  }
+  caja.append(leyenda, detalle);
+  return caja;
+}
+
+let serieGrafico = 'pruebas';
+
+// Barras con la cantidad de capturas de cada prueba o registro.
+function graficoEvidencias(animar) {
+  const caja = tarjetaPanel(null, 'grafico');
+  const pintar = conAnimacion => {
+    const registros = [...datos[serieGrafico]].sort(porId);
+    const valores = registros.map(r => (r.evidencias || []).length);
+    const total = valores.reduce((a, b) => a + b, 0);
+    const maximo = Math.max(1, ...valores);
+    const promedio = registros.length ? total / registros.length : 0;
+
+    const cifra = crear('div');
+    const numero = crear('strong', null, { class: 'cifra' });
+    contar(numero, total, conAnimacion);
+    cifra.append(crear('p', serieGrafico === 'pruebas' ? 'Capturas que respaldan las pruebas' : 'Capturas de la bitácora'), numero);
+    const selector = crear('div', null, { class: 'selector' });
+    for (const [serie, texto] of [['pruebas', 'Pruebas'], ['bitacora', 'Bitácora']]) {
+      const boton = crear('button', texto, { type: 'button', 'aria-pressed': String(serie === serieGrafico) });
+      boton.onclick = () => { serieGrafico = serie; pintar(true); };
+      selector.append(boton);
+    }
+    const cabeza = crear('div', null, { class: 'cabeza' });
+    cabeza.append(cifra, selector);
+
+    const datosClave = crear('ul', null, { class: 'claves' });
+    const sin = valores.filter(v => !v).length;
+    for (const [texto, valor] of [
+      [serieGrafico === 'pruebas' ? 'Pruebas' : 'Registros', registros.length],
+      ['Promedio por cada uno', promedio.toFixed(1).replace('.', ',')],
+      ['Sin captura', sin]
+    ]) {
+      const item = crear('li', texto + ' ');
+      item.append(crear('strong', valor));
+      datosClave.append(item);
+    }
+    caja.replaceChildren(cabeza, datosClave);
+    if (!registros.length) {
+      caja.append(crear('p', 'Todavía no hay registros.', { class: 'vacio' }));
+      return;
+    }
+
+    const area = crear('div', null, { class: 'barras' + (conAnimacion ? ' crecen' : '') });
+    registros.forEach((registro, i) => {
+      const estado = serieGrafico === 'pruebas' ? registro.estado : '';
+      const columna = crear('button', null, {
+        type: 'button', class: 'barra-col ' + (estado === 'Fallida' ? 'mal' : estado === 'Pendiente' ? 'curso' : ''),
+        'aria-label': `${registro.id}: ${plural(valores[i], 'captura', 'capturas')}${estado ? ', ' + estado : ''}`,
+        title: `${registro.id}: ${registro.objetivo || registro.configuracion || ''} (${plural(valores[i], 'captura', 'capturas')})`
+      });
+      const palo = crear('i');
+      palo.style.height = (100 * valores[i] / maximo) + '%';
+      palo.style.setProperty('--orden', i);
+      const pista = crear('span', null, { class: 'pista-barra' });
+      pista.append(crear('b', valores[i]), palo);
+      columna.append(pista, crear('small', registro.id));
+      columna.onclick = () => {
+        filtros[serieGrafico] = registro.id;
+        irA(serieGrafico === 'pruebas' ? 'validacion' : 'bitacora');
+      };
+      area.append(columna);
+    });
+    const marco = crear('div', null, { class: 'marco-barras' });
+    marco.append(area);
+    caja.append(marco);
+  };
+  pintar(animar);
+  return caja;
+}
+
+function actividad() {
+  const caja = tarjetaPanel(null, 'actividad');
+  const capturas = datos.bitacora.reduce((n, r) => n + (r.evidencias || []).length, 0);
+  caja.append(crear('h3', 'Bitácora de implementación'),
+    crear('p', `${plural(datos.bitacora.length, 'registro', 'registros')} y ${plural(capturas, 'captura', 'capturas')}`));
+  const ultimos = [...datos.bitacora].sort((a, b) =>
+    String(b.fecha).localeCompare(String(a.fecha)) || porId(b, a)).slice(0, 5);
+  const lineas = crear('ul');
+  for (const r of ultimos) {
+    const linea = crear('li');
+    const boton = crear('button', null, { type: 'button' });
+    const texto = crear('span');
+    texto.append(crear('strong', r.configuracion), crear('small', `${r.categoria}, ${r.fecha}`));
+    boton.append(crear('span', r.id, { class: 'marca-id' }), texto);
+    boton.onclick = () => { filtros.bitacora = r.id; irA('bitacora'); };
+    linea.append(boton);
+    lineas.append(linea);
+  }
+  caja.append(ultimos.length ? lineas : crear('p', 'Todavía no hay registros.'));
+  return caja;
+}
+
+function saludo() {
+  const hora = new Date().getHours();
+  return hora < 12 ? 'Buenos días' : hora < 20 ? 'Buenas tardes' : 'Buenas noches';
+}
+
 function dibujarPanel(main) {
+  const animar = animarPanel;
+  animarPanel = false;
   const total = datos.tareas.length;
   const cuenta = (lista, estado) => lista.filter(x => x.estado === estado).length;
   const hechas = cuenta(datos.tareas, 'Completada');
   const avance = total ? Math.round(100 * hechas / total) : 0;
+  const aprobadas = cuenta(datos.pruebas, 'Aprobada');
+  const fallidas = cuenta(datos.pruebas, 'Fallida');
+  const abiertos = cuenta(datos.hallazgos, 'Abierto');
+
+  // Saludo y resumen de lo que falta.
+  const portada = crear('div', null, { class: 'portada-panel' });
+  const fecha = crear('p', new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }), { class: 'hoy' });
+  const porAprobar = datos.pruebas.length - aprobadas;
+  fecha.append(crear('span', !datos.pruebas.length ? 'Sin pruebas todavía'
+    : porAprobar ? plural(porAprobar, 'prueba por aprobar', 'pruebas por aprobar') : 'Todas las pruebas aprobadas',
+  { class: 'estado ' + (!datos.pruebas.length || porAprobar ? 'curso' : 'ok') }));
+  const titulo = crear('h2', saludo() + ', ');
+  titulo.append(crear('em', String(datos.proyecto.estudiante || 'equipo').split(' ')[0]));
+  const frase = crear('p', 'Quedan ', { class: 'frase' });
+  const enlace = (texto, vista) => {
+    const boton = crear('button', texto, { type: 'button', class: 'enlace' });
+    boton.onclick = () => irA(vista);
+    return boton;
+  };
+  frase.append(enlace(plural(total - hechas, 'tarea por terminar', 'tareas por terminar'), 'tareas'), ', ',
+    enlace(plural(abiertos, 'hallazgo abierto', 'hallazgos abiertos'), 'validacion'), ' y ',
+    enlace(plural(datos.riesgos.length, 'riesgo residual', 'riesgos residuales'), 'cierre'), '.');
+  portada.append(fecha, titulo, frase);
+
+  const grilla = crear('div', null, { class: 'tarjetas' });
+  for (const [nombre, valor, tono, destino, dibujo] of [
+    ['Controles implementados', cuenta(datos.controles, 'Implementado'), '', 'nist', 'escudo'],
+    ['Pruebas aprobadas', aprobadas, 'ok', 'validacion', 'visto'],
+    ['Pruebas fallidas', fallidas, fallidas ? 'mal' : '', 'validacion', 'equis'],
+    ['Riesgos residuales', datos.riesgos.length, 'curso', 'cierre', 'alerta'],
+    ['Registros de bitácora', datos.bitacora.length, '', 'bitacora', 'consola'],
+    ['Informe en PDF', 'Generar', '', 'documento', 'hoja']
+  ]) {
+    const t = crear('button', null, { type: 'button', class: 'tarjeta ' + tono });
+    const numero = crear('strong', valor);
+    if (typeof valor === 'number') contar(numero, valor, animar);
+    const texto = crear('span');
+    texto.append(numero, crear('small', nombre));
+    const marco = crear('span', null, { class: 'cuadro' });
+    marco.append(icono(dibujo));
+    t.append(marco, texto);
+    t.onclick = () => irA(destino);
+    grilla.append(t);
+  }
 
   const anillo = crear('div', null, { class: 'anillo' });
   anillo.style.setProperty('--p', avance);
   const centro = crear('div');
   centro.append(crear('strong', avance + ' %'), crear('span', 'Avance'));
   anillo.append(centro);
-
   const texto = crear('div', null, { class: 'resumen' });
   const estados = crear('ul');
   for (const e of ESTADOS) estados.append(crear('li', `Tareas: ${e} ${cuenta(datos.tareas, e)}`));
   texto.append(crear('h3', `${hechas} de ${total} tareas completadas`), estados);
   const actual = datos.tareas.find(t => t.estado === 'En curso');
   if (actual) texto.append(crear('p', `Ahora: ${actual.id}, ${actual.nombre}`));
-  const principal = crear('section', null, { class: 'avance' });
+  const principal = tarjetaPanel(null, 'avance');
   principal.append(anillo, texto);
 
-  const fallidas = cuenta(datos.pruebas, 'Fallida');
-  const grilla = crear('div', null, { class: 'tarjetas' });
-  for (const [nombre, valor, tono] of [
-    ['Controles implementados', cuenta(datos.controles, 'Implementado'), 'ok'],
-    ['Pruebas aprobadas', cuenta(datos.pruebas, 'Aprobada'), 'ok'],
-    ['Pruebas fallidas', fallidas, fallidas ? 'mal' : 'ok'],
-    ['Riesgos residuales', datos.riesgos.length, 'curso']
-  ]) {
-    const t = crear('div', nombre, { class: 'tarjeta ' + tono });
-    t.append(crear('strong', valor));
-    grilla.append(t);
-  }
+  const cuantas = datos.pruebas.length || 1;
+  const validacion = tarjetaPanel('Validación', 'validacion');
+  const dona = crear('div', null, { class: 'dona', role: 'img',
+    'aria-label': `${aprobadas} de ${datos.pruebas.length} pruebas aprobadas` });
+  dona.style.setProperty('--ok-p', 100 * aprobadas / cuantas);
+  dona.style.setProperty('--mal-p', 100 * fallidas / cuantas);
+  const medio = crear('div');
+  medio.append(crear('strong', `${aprobadas}/${datos.pruebas.length}`), crear('span', 'aprobadas'));
+  dona.append(medio);
+  validacion.append(dona, crear('p', `Hallazgos abiertos: ${abiertos} de ${datos.hallazgos.length}`));
 
   const hitos = crear('ul', null, { class: 'hitos' });
   for (const hito of datos.hitos) {
@@ -461,7 +720,151 @@ function dibujarPanel(main) {
       crear('span', `${listas} de ${tareas.length}`, { class: 'cuenta' }));
     hitos.append(fila);
   }
-  main.append(crear('h2', 'Resumen'), principal, grilla, crear('h2', 'Hitos'), hitos);
+  const bloqueHitos = tarjetaPanel('Hitos', 'bloque-hitos');
+  bloqueHitos.append(datos.hitos.length ? hitos : crear('p', 'Todavía no hay hitos.', { class: 'vacio' }));
+
+  const medioPanel = crear('div', null, { class: 'fila-panel ancha' });
+  medioPanel.append(graficoEvidencias(animar), actividad());
+  const bajo = crear('div', null, { class: 'fila-panel ancha' });
+  bajo.append(principal, validacion);
+
+  const partes = [portada, grilla, medioPanel, bajo, matrizControles(), bloqueHitos];
+  partes.forEach((parte, i) => parte.style.setProperty('--turno', i));
+  if (animar) main.classList.add('entrando');
+  main.append(...partes);
+}
+
+// ---------- Buscador general (⌘K) ----------
+const SECCIONES = [['panel', 'Panel'], ['tareas', 'Tareas'], ['hitos', 'Hitos'], ['problematica', 'Problemática'],
+  ['requerimientos', 'Requerimientos'], ['cloud', 'Cloud'], ['nist', 'NIST'], ['bitacora', 'Bitácora'],
+  ['validacion', 'Validación'], ['cierre', 'Cierre'], ['proyecto', 'Proyecto'], ['documento', 'Documento']];
+
+function indiceBusqueda() {
+  const entrada = (tipo, id, titulo, extra, abrir) => ({ tipo, id, titulo, extra, abrir });
+  return [
+    ...SECCIONES.map(([vista, nombre]) => entrada('Sección', '', nombre, '', () => irA(vista))),
+    ...[...datos.pruebas].sort(porId).map(p => entrada('Prueba', p.id, p.objetivo,
+      `${p.comando} ${p.control} ${p.obtenido}`, () => { filtros.pruebas = p.id; irA('validacion'); })),
+    ...datos.controles.map(c => entrada('Control', c.id, c.nombre, `${c.riesgo} ${c.punto}`, () => {
+      const tiene = datos.pruebas.some(p => lista(p.control).includes(c.id));
+      filtros.pruebas = tiene ? c.id : '';
+      irA(tiene ? 'validacion' : 'nist');
+    })),
+    ...datos.bitacora.map(r => entrada('Bitácora', r.id, r.configuracion,
+      `${r.comando} ${r.justificacion} ${r.referencia}`, () => { filtros.bitacora = r.id; irA('bitacora'); })),
+    ...datos.tareas.map(t => entrada('Tarea', t.id, t.nombre, t.estado, () => irA('tareas')))
+  ];
+}
+
+function buscarEn(indice, consulta) {
+  const q = sinTildes(consulta.trim());
+  if (!q) return indice.filter(e => e.tipo === 'Sección');
+  const puntos = e => sinTildes(e.id) === q ? 0 : sinTildes(e.id).startsWith(q) ? 1
+    : sinTildes(e.titulo).includes(q) ? 2 : sinTildes(e.extra).includes(q) ? 3 : 9;
+  return indice.map(e => [puntos(e), e]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
+}
+
+function abrirPaleta() {
+  if (document.querySelector('.paleta')) return;
+  const indice = indiceBusqueda();
+  const paleta = crear('dialog', null, { class: 'paleta', 'aria-label': 'Buscar en el proyecto' });
+  const campo = crear('input', null, { type: 'text', placeholder: 'Escribe P2, nmap, AC-6, LUKS…', 'aria-label': 'Buscar en el proyecto' });
+  const resultados = crear('ul');
+  let elegidos = [];
+  let actual = 0;
+  const elegir = e => { paleta.close(); e.abrir(); };
+  const marcar = () => [...resultados.children].forEach((li, i) => li.classList.toggle('actual', i === actual));
+  const mostrar = () => {
+    elegidos = buscarEn(indice, campo.value);
+    actual = 0;
+    resultados.replaceChildren(...elegidos.map(e => {
+      const li = crear('li');
+      const boton = crear('button', null, { type: 'button' });
+      boton.append(crear('span', e.id || '→', { class: 'marca-id' }), crear('span', e.titulo), crear('small', e.tipo));
+      boton.onclick = () => elegir(e);
+      li.append(boton);
+      return li;
+    }));
+    if (!elegidos.length) resultados.append(crear('li', 'No hay resultados.', { class: 'vacio' }));
+    marcar();
+  };
+  campo.oninput = mostrar;
+  campo.onkeydown = evento => {
+    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+      evento.preventDefault();
+      actual = (actual + (evento.key === 'ArrowDown' ? 1 : -1) + elegidos.length) % (elegidos.length || 1);
+      marcar();
+    } else if (evento.key === 'Enter' && elegidos[actual]) {
+      evento.preventDefault();
+      elegir(elegidos[actual]);
+    }
+  };
+  paleta.onclick = evento => { if (evento.target === paleta) paleta.close(); };
+  paleta.onclose = () => paleta.remove();
+  paleta.append(campo, resultados);
+  document.body.append(paleta);
+  mostrar();
+  paleta.showModal();
+  campo.focus();
+}
+
+// Números del menú y datos de la barra superior.
+function dibujarMarco() {
+  const pendientes = {
+    tareas: datos.tareas.filter(t => t.estado !== 'Completada').length,
+    validacion: datos.pruebas.filter(p => p.estado !== 'Aprobada').length + datos.hallazgos.filter(h => h.estado === 'Abierto').length,
+    cierre: datos.riesgos.length
+  };
+  for (const boton of document.querySelectorAll('nav button')) {
+    boton.querySelector('.contador')?.remove();
+    const n = pendientes[boton.dataset.vista];
+    if (n) boton.append(crear('span', n, { class: 'contador' }));
+  }
+  const nombre = datos.proyecto.estudiante || 'Sin estudiante';
+  document.getElementById('quien').textContent = nombre;
+  document.getElementById('lista').textContent = 'Lista ' + (datos.proyecto.numeroLista || '—');
+  document.getElementById('iniciales').textContent = nombre.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  const total = datos.tareas.length;
+  const hechas = datos.tareas.filter(t => t.estado === 'Completada').length;
+  document.getElementById('avanceTexto').textContent = `${hechas} de ${total} tareas`;
+  const barra = document.getElementById('avanceBarra');
+  barra.max = total || 1;
+  barra.value = hechas;
+}
+
+// ---------- Buscador de pruebas y bitácora ----------
+const filtros = { pruebas: '', bitacora: '' };
+
+function sinTildes(texto) {
+  return String(texto).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// Si se escribe un ID o un control exacto, muestra solo eso (P2 no trae P20).
+function crearBuscador(seccion, nombre, ejemplo) {
+  const caja = crear('div', null, { class: 'buscador' });
+  const campo = crear('input', null, { type: 'search', placeholder: ejemplo, 'aria-label': ejemplo });
+  const cuenta = crear('span', null, { role: 'status' });
+  campo.value = filtros[nombre];
+  const filtrar = () => {
+    filtros[nombre] = campo.value;
+    const buscado = sinTildes(campo.value.trim());
+    const fichas = [...seccion.querySelectorAll('.ficha')];
+    const esId = fichas.some(f => sinTildes(f.dataset.id) === buscado);
+    const esControl = !esId && fichas.some(f => sinTildes(f.dataset.controles).split(' ').includes(buscado));
+    let visibles = 0;
+    for (const ficha of fichas) {
+      const coincide = !buscado || (esId ? sinTildes(ficha.dataset.id) === buscado
+        : esControl ? sinTildes(ficha.dataset.controles).split(' ').includes(buscado)
+          : sinTildes(ficha.textContent).includes(buscado));
+      ficha.hidden = !coincide;
+      if (coincide) visibles++;
+      if (coincide && esId && ficha.tagName === 'DETAILS') ficha.open = true;
+    }
+    cuenta.textContent = `${visibles} de ${fichas.length}`;
+  };
+  campo.oninput = filtrar;
+  caja.append(campo, cuenta);
+  return [caja, filtrar];
 }
 
 function crearFormulario(campos, valores, alGuardar) {
@@ -817,7 +1220,10 @@ function formularioRegistro(original) {
     const error = revisarReferencia(nuevo.referencia);
     if (error) return avisar(error);
     if (original) Object.assign(original, nuevo);
-    else datos.bitacora.push({ ...nuevo, evidencias: [] });
+    else {
+      datos.bitacora.push({ ...nuevo, evidencias: [] });
+      filtros.bitacora = '';
+    }
     guardarYAvisar('Registro guardado.');
   });
 }
@@ -892,6 +1298,8 @@ function dibujarBitacora(main) {
 
   for (const registro of ordenados) {
     const ficha = crear('article', null, { class: 'ficha' });
+    ficha.dataset.id = registro.id;
+    ficha.dataset.controles = lista(registro.referencia).join(' ');
     const titulo = crear('h3');
     titulo.append(crear('span', registro.id, { class: 'codigo-id' }), registro.configuracion);
     ficha.append(titulo,
@@ -915,6 +1323,11 @@ function dibujarBitacora(main) {
     botones.append(adjuntar, editar, borrar);
     ficha.append(galeria, botones);
     main.append(ficha);
+  }
+  if (ordenados.length) {
+    const [caja, filtrar] = crearBuscador(main, 'bitacora', 'Buscar en la bitácora (ej. B04, LUKS, SC-7)');
+    aviso.after(caja);
+    filtrar();
   }
 }
 
@@ -949,7 +1362,10 @@ function dibujarFichas(main, { nombre, titulo, campos, prefijo, encabezado, conC
     const error = revisarFicha(nombre, nuevo, original);
     if (error) return avisar(error);
     if (original) Object.assign(original, nuevo);
-    else datos[nombre].push(conCapturas ? { ...nuevo, evidencias: [] } : nuevo);
+    else {
+      datos[nombre].push(conCapturas ? { ...nuevo, evidencias: [] } : nuevo);
+      if (conCapturas) filtros.pruebas = '';
+    }
     guardarYAvisar('Cambios guardados.');
   });
   const agregar = crear('button', 'Agregar', { type: 'button', class: 'principal' });
@@ -966,6 +1382,8 @@ function dibujarFichas(main, { nombre, titulo, campos, prefijo, encabezado, conC
       ficha.open = abiertas.has(registro.id);
       ficha.ontoggle = () => ficha.open ? abiertas.add(registro.id) : abiertas.delete(registro.id);
     }
+    ficha.dataset.id = registro.id;
+    ficha.dataset.controles = lista(registro.control).join(' ');
     const [estado, texto] = encabezado(registro);
     const cabeza = crear(conCapturas ? 'summary' : 'h3');
     cabeza.append(crear('span', registro.id, { class: 'codigo-id' }), etiquetaEstado(estado), texto);
@@ -1002,6 +1420,11 @@ function dibujarFichas(main, { nombre, titulo, campos, prefijo, encabezado, conC
     botones.append(editar, borrar);
     ficha.append(botones);
     seccion.append(ficha);
+  }
+  if (nombre === 'pruebas' && ordenados.length) {
+    const [caja, filtrar] = crearBuscador(seccion, 'pruebas', 'Buscar prueba (ej. P2, nmap, AC-6)');
+    cabecera.after(caja);
+    filtrar();
   }
 }
 
@@ -1107,7 +1530,7 @@ async function iniciar() {
     return;
   }
   document.querySelectorAll('nav button').forEach(b => {
-    b.onclick = () => { vistaActual = b.dataset.vista; avisar(''); dibujar(); window.scrollTo(0, 0); };
+    b.onclick = () => { filtros.pruebas = filtros.bitacora = ''; irA(b.dataset.vista); };
   });
   document.getElementById('exportar').onclick = exportar;
   document.getElementById('proyectos').onclick = () => {
@@ -1117,6 +1540,13 @@ async function iniciar() {
     window.scrollTo(0, 0);
   };
   document.getElementById('importar').onchange = importar;
+  document.getElementById('buscar').onclick = abrirPaleta;
+  document.addEventListener('keydown', evento => {
+    if ((evento.metaKey || evento.ctrlKey) && evento.key.toLowerCase() === 'k') {
+      evento.preventDefault();
+      abrirPaleta();
+    }
+  });
   dibujar();
 }
 

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <script src="tema.js"></script>
   <title>Gestión del proyecto TI3062</title>
   <link rel="stylesheet" href="estilos.css">
 </head>
@@ -11,8 +13,8 @@
     <header class="lateral">
       <div class="marca">
         <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
-          <path fill="currentColor" d="M12 2 4 5v6c0 5 3.400 9.400 8 11 4.600-1.600 8-6 8-11V5z"/>
-          <path fill="none" stroke="#14213d" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="m8.500 12 2.500 2.500 4.500-5"/>
+          <path fill="currentColor" opacity=".35" d="M12 2 4 5v6c0 5 3.400 9.400 8 11 4.600-1.600 8-6 8-11V5z"/>
+          <path fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="m8.500 12 2.500 2.500 4.500-5"/>
         </svg>
         <h1 id="titulo"></h1>
       </div>
@@ -20,35 +22,53 @@
       <nav aria-label="Secciones">
         <div class="grupo">
           <p>Planificación</p>
-          <button type="button" data-vista="panel">Panel</button>
-          <button type="button" data-vista="tareas">Tareas</button>
-          <button type="button" data-vista="hitos">Hitos</button>
+          <button type="button" data-vista="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/></svg>Panel</button>
+          <button type="button" data-vista="tareas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 2 2 3-3M3 17l2 2 3-3M11 7h10M11 18h10"/></svg>Tareas</button>
+          <button type="button" data-vista="hitos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>Hitos</button>
         </div>
         <div class="grupo">
           <p>Análisis</p>
-          <button type="button" data-vista="problematica">Problemática</button>
-          <button type="button" data-vista="requerimientos">Requerimientos</button>
-          <button type="button" data-vista="cloud">Cloud</button>
+          <button type="button" data-vista="problematica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19zM12 10v4M12 17v.5"/></svg>Problemática</button>
+          <button type="button" data-vista="requerimientos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Requerimientos</button>
+          <button type="button" data-vista="cloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 10a4 4 0 0 1-.5 8z"/></svg>Cloud</button>
         </div>
         <div class="grupo">
           <p>Seguridad</p>
-          <button type="button" data-vista="nist">NIST</button>
-          <button type="button" data-vista="bitacora">Bitácora</button>
-          <button type="button" data-vista="validacion">Validación</button>
-          <button type="button" data-vista="cierre">Cierre</button>
+          <button type="button" data-vista="nist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.500 3 8 7 10 4-2 7-5.500 7-10V6z"/></svg>NIST</button>
+          <button type="button" data-vista="bitacora"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 10l3 2.500L7 15M12.500 15H17"/></svg>Bitácora</button>
+          <button type="button" data-vista="validacion"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Validación</button>
+          <button type="button" data-vista="cierre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>Cierre</button>
         </div>
         <div class="grupo">
           <p>Informe</p>
-          <button type="button" data-vista="proyecto">Proyecto</button>
-          <button type="button" data-vista="documento">Documento</button>
+          <button type="button" data-vista="proyecto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 3h10v11H3z"/></svg>Proyecto</button>
+          <button type="button" data-vista="documento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>Documento</button>
         </div>
       </nav>
+      <div class="estado-lateral">
+        <p><strong>Avance</strong><span id="avanceTexto"></span></p>
+        <progress id="avanceBarra" max="1" value="0" aria-label="Avance del proyecto"></progress>
+      </div>
       <div class="datos">
         <button id="exportar" type="button">Exportar JSON</button>
         <label class="boton">Importar JSON<input id="importar" type="file" accept=".json,application/json" hidden></label>
       </div>
     </header>
-    <main id="vista"></main>
+    <div class="derecha">
+      <div class="barra">
+        <button id="buscar" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.500a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0M15.500 15.500 20 20"/></svg>
+          <span>Buscar pruebas, controles, registros…</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <button id="tema" type="button"></button>
+        <div class="persona">
+          <span id="iniciales" aria-hidden="true"></span>
+          <p><strong id="quien"></strong><small id="lista"></small></p>
+        </div>
+      </div>
+      <main id="vista" class="hoja"></main>
+    </div>
   </div>
   <div id="aviso" role="status"></div>
   <script src="app.js"></script>
