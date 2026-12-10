@@ -8,36 +8,40 @@
     "urlRepositorio": "https://github.com/joscarg/ti3062-10"
   },
   "problematica": {
-    "contexto": "Empresa ficticia de La Serena que reporta sus incidentes de seguridad por correo y chat, sin seguimiento, responsables ni historial.",
+    "contexto": "Empresa ficticia de La Serena que reporta sus incidentes de seguridad por correo y chat, sin registro central, responsables ni historial. Esto retrasa la respuesta, permite que se pierdan reportes y expone información sensible.",
     "actores": [
-      "Empleado que reporta",
-      "Analista de seguridad",
-      "Jefe TI",
-      "Auditor"
+      "Empleado: reporta incidentes; sin un canal claro, el aviso se atrasa o se pierde.",
+      "Analista de seguridad: revisa y prioriza; sin registro central, responde tarde a los casos graves.",
+      "Jefe TI: toma decisiones; sin datos confiables, no puede priorizar recursos.",
+      "Auditor: verifica el historial; sin trazabilidad, no puede comprobar qué ocurrió."
     ],
     "procesosAfectados": [
       "Reporte de incidentes",
-      "Seguimiento y asignación",
+      "Revisión y priorización según severidad",
       "Auditoría del historial"
     ],
     "necesidadesCriticas": [
-      "Registro centralizado",
-      "Acceso restringido a la información",
-      "Continuidad y respaldo de los datos"
+      "Registro centralizado de incidentes",
+      "Acceso restringido a usuarios autorizados",
+      "Respaldo y recuperación de la información"
     ],
     "caracteristicasClave": [
-      "Información de incidentes confidencial",
-      "Historial que no debe alterarse",
-      "Servicio disponible cuando ocurre un incidente"
+      "Información confidencial: la base de datos va en una subred privada y el listado exige inicio de sesión.",
+      "Historial íntegro: la aplicación solo puede insertar y consultar, no modificar ni borrar.",
+      "Disponibilidad ante fallas: respaldo diario, restauración probada y snapshots.",
+      "Trazabilidad: los accesos y cambios administrativos quedan registrados con auditd."
     ],
     "dependencias": [
-      "Laboratorio de AWS Academy",
-      "Conectividad a Internet",
-      "Motor de base de datos"
+      "Laboratorio AWS Academy: si la sesión se detiene, el servicio deja de estar disponible.",
+      "Internet Gateway IGW-10: sin él, los usuarios no llegan a la aplicación.",
+      "MariaDB en bd-10: si falla, no se pueden registrar ni consultar incidentes.",
+      "Instancia web-10 como bastión: sin ella no se puede administrar bd-10."
     ],
     "limitaciones": [
-      "AWS Academy no permite administrar IAM, CloudTrail ni cifrado EBS",
-      "Una sola instancia por capa"
+      "AWS Academy no permite IAM, CloudTrail ni cifrado EBS: esos controles se aplican en el sistema operativo.",
+      "Una sola instancia por capa: si falla web-10 o bd-10, el servicio se cae.",
+      "Una sola zona de disponibilidad: una falla de la zona detiene toda la solución.",
+      "bd-10 sin salida a Internet: las actualizaciones requieren abrir una salida temporal."
     ]
   },
   "hitos": [
