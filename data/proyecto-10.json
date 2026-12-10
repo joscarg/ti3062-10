@@ -3,9 +3,9 @@
   "proyecto": {
     "nombre": "Registro de incidentes de seguridad - TI3062",
     "numeroLista": "10",
-    "estudiante": "",
+    "estudiante": "Jordana Garcia",
     "urlSistema": "https://ti3062-10.pages.dev",
-    "urlRepositorio": ""
+    "urlRepositorio": "https://github.com/joscarg/ti3062-10"
   },
   "problematica": {
     "contexto": "Empresa ficticia de La Serena que reporta sus incidentes de seguridad por correo y chat, sin seguimiento, responsables ni historial.",
@@ -72,7 +72,7 @@
       "inicio": "2026-12-09",
       "termino": "2026-12-09",
       "dependencia": "",
-      "estado": "Pendiente"
+      "estado": "Completada"
     },
     {
       "id": "T02",
